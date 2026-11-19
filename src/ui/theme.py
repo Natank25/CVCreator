@@ -361,6 +361,45 @@ QComboBox QAbstractItemView::item:selected {
     color: #1e1e2e;
 }
 
+/* --- Splitter --- */
+QSplitter::handle {
+    background-color: #313244;
+}
+
+QSplitter::handle:horizontal {
+    width: 1px;
+}
+
+/* --- Preview text area (light background for CV preview) --- */
+QTextEdit#previewText {
+    background-color: #1e1e2e;
+    color: #cdd6f4;
+    border: none;
+    font-size: 14px;
+    padding: 16px;
+}
+
+/* --- Section subtitle --- */
+QLabel#section_subtitle {
+    color: #a6adc8;
+    font-size: 14px;
+}
+
+/* --- Tag chip buttons --- */
+QPushButton[tagChip="true"] {
+    background-color: #89b4fa;
+    color: #1e1e2e;
+    border: none;
+    border-radius: 4px;
+    font-size: 10px;
+    font-weight: bold;
+    padding: 2px 8px;
+}
+
+QPushButton[tagChip="true"]:hover {
+    background-color: #74c7ec;
+}
+
 /* --- Checkboxes --- */
 QCheckBox {
     color: #cdd6f4;

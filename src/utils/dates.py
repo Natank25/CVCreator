@@ -8,15 +8,23 @@ from typing import Optional
 def parse_date(date_str: str) -> Optional[datetime]:
     """Parse a date string in DD-MM-YYYY or MM-YYYY format.
 
+    Also handles integer years (e.g., 2024) commonly found in YAML configs.
+
     Args:
-        date_str: Date string to parse.
+        date_str: Date string to parse, or an integer year.
 
     Returns:
         datetime object if valid, None otherwise.
     """
     if not date_str:
         return None
-    date_str = date_str.strip()
+    # Handle integer years from YAML (e.g., 2024)
+    if isinstance(date_str, int):
+        try:
+            return datetime(date_str, 1, 1)
+        except (ValueError, OverflowError):
+            return None
+    date_str = str(date_str).strip()
     # Try DD-MM-YYYY
     m = re.match(r"^(\d{2})-(\d{2})-(\d{4})$", date_str)
     if m:
@@ -53,15 +61,17 @@ def validate_date_format(date_str: str) -> bool:
 def format_date_display(date_str: str) -> str:
     """Format a stored date (DD-MM-YYYY or MM-YYYY) for display as MM-YYYY.
 
+    Also handles integer years (e.g., 2024) from YAML configs.
+
     Args:
-        date_str: Date string in DD-MM-YYYY or MM-YYYY format.
+        date_str: Date string in DD-MM-YYYY or MM-YYYY format, or an integer year.
 
     Returns:
         Formatted date string in MM-YYYY format, or original if parsing fails.
     """
     dt = parse_date(date_str)
     if dt is None:
-        return date_str
+        return str(date_str)
     return dt.strftime("%m-%Y")
 
 
