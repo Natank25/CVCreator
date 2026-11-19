@@ -1,0 +1,168 @@
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+from src.models.project import Project
+from src.utils.file_io import read_yaml, write_yaml
+from src.utils.validators import (
+    validate_project_description,
+    validate_project_title,
+    validate_tags,
+    validate_technologies,
+)
+
+
+class ProjectService:
+    """Handles CRUD operations for projects in the project library.
+
+    Single responsibility: project data management only.
+    """
+
+    def __init__(self, projects_file: str) -> None:
+        """Initialize the service with the path to the projects YAML file.
+
+        Args:
+            projects_file: Path to the projects.yaml file.
+        """
+        self._projects_file = projects_file
+
+    def _load_projects(self) -> List[Project]:
+        """Load all projects from the YAML file.
+
+        Returns:
+            List of Project instances.
+        """
+        data = read_yaml(self._projects_file)
+        raw_projects: List[Dict[str, Any]] = data.get("projects", [])
+        return [Project.from_dict(p) for p in raw_projects]
+
+    def _save_projects(self, projects: List[Project]) -> None:
+        """Save all projects to the YAML file.
+
+        Args:
+            projects: List of Project instances to save.
+        """
+        data: Dict[str, Any] = {
+            "projects": [p.to_dict() for p in projects]
+        }
+        write_yaml(self._projects_file, data)
+
+    def list_projects(self) -> List[Project]:
+        """List all projects in the library.
+
+        Returns:
+            List of all Project instances.
+        """
+        return self._load_projects()
+
+    def get_project(self, title: str) -> Optional[Project]:
+        """Get a project by title.
+
+        Args:
+            title: Project title to search for.
+
+        Returns:
+            Project instance if found, None otherwise.
+        """
+        projects = self._load_projects()
+        for project in projects:
+            if project.title.lower() == title.lower():
+                return project
+        return None
+
+    def add_project(self, project: Project) -> None:
+        """Add a new project to the library.
+
+        Args:
+            project: Project instance to add.
+
+        Raises:
+            ValueError: If validation fails or project already exists.
+        """
+        title_error = validate_project_title(project.title)
+        if title_error:
+            raise ValueError(title_error)
+
+        desc_error = validate_project_description(project.description)
+        if desc_error:
+            raise ValueError(desc_error)
+
+        existing = self.get_project(project.title)
+        if existing is not None:
+            raise ValueError(f"Project '{project.title}' already exists")
+
+        project.tags = validate_tags(project.tags)
+        project.technologies = validate_technologies(project.technologies)
+
+        projects = self._load_projects()
+        projects.append(project)
+        self._save_projects(projects)
+
+    def edit_project(self, title: str, **kwargs: Any) -> Project:
+        """Edit an existing project.
+
+        Args:
+            title: Title of the project to edit.
+            **kwargs: Fields to update (description, technologies, tags, etc.).
+
+        Returns:
+            Updated Project instance.
+
+        Raises:
+            ValueError: If project not found or validation fails.
+        """
+        projects = self._load_projects()
+        target: Optional[Project] = None
+        for project in projects:
+            if project.title.lower() == title.lower():
+                target = project
+                break
+
+        if target is None:
+            raise ValueError(f"Project '{title}' not found")
+
+        if "description" in kwargs:
+            desc_error = validate_project_description(kwargs["description"])
+            if desc_error:
+                raise ValueError(desc_error)
+            target.description = kwargs["description"]
+
+        if "technologies" in kwargs:
+            target.technologies = validate_technologies(kwargs["technologies"])
+
+        if "tags" in kwargs:
+            target.tags = validate_tags(kwargs["tags"])
+
+        if "start_date" in kwargs:
+            target.start_date = kwargs["start_date"]
+
+        if "end_date" in kwargs:
+            target.end_date = kwargs["end_date"]
+
+        if "links" in kwargs:
+            target.links = kwargs["links"]
+
+        if "project_type" in kwargs:
+            target.project_type = kwargs["project_type"]
+
+        self._save_projects(projects)
+        return target
+
+    def delete_project(self, title: str) -> bool:
+        """Delete a project from the library.
+
+        Args:
+            title: Title of the project to delete.
+
+        Returns:
+            True if deleted, False if not found.
+        """
+        projects = self._load_projects()
+        new_projects = [p for p in projects if p.title.lower() != title.lower()]
+
+        if len(new_projects) == len(projects):
+            return False
+
+        self._save_projects(new_projects)
+        return True

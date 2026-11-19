@@ -1,0 +1,20 @@
+name: Your Name
+contact:
+  email: your.email@example.com
+  phone: +1 234 567 890
+  linkedin: https://linkedin.com/in/yourprofile
+  github: https://github.com/yourusername
+summary: A brief professional summary about yourself.
+skills:
+- Python
+- JavaScript
+- Docker
+education:
+- institution: EPITECH Paris
+  degree: RNCP Niveau 7
+  start_date: 2024
+  end_date: 2029
+  description: Diplôme visé par le Ministère de lʼEnseignement supérieur et de la
+    Recherche. Méthodologie par projet, enseignement par les pairs, immersion intensive
+    en développement informatique.
+experience: []

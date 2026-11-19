@@ -1,0 +1,20 @@
+projects:
+- title: R-Type
+  description: R-Type est un moteur de jeux
+  technologies:
+  - C++
+  - Réseau
+  tags:
+  - tag1
+  - tag2
+  start_date: 28-09-2026
+  end_date: 08-11-2026
+- title: Projet Test
+  description: Un projet de test
+  technologies:
+  - Python
+  - Click
+  tags:
+  - fullstack
+  - cli
+  start_date: 01-01-2024
