@@ -7,7 +7,6 @@ from PyQt6.QtWidgets import (
     QCheckBox,
     QComboBox,
     QFileDialog,
-    QInputDialog,
     QHBoxLayout,
     QLabel,
     QMessageBox,
@@ -70,22 +69,31 @@ class GenerateScreen(QWidget):
     def _setup_ui(self) -> None:
         """Set up the screen UI."""
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(24, 24, 24, 24)
+        layout.setSpacing(16)
 
-        # Project selection section
+        # Section title
+        title = QLabel("Générer un CV")
+        title.setObjectName("section_title")
+        layout.addWidget(title)
+
+        # Project selection controls
         sel_layout = QHBoxLayout()
-        self._select_all_btn = QPushButton("Tout sélectionner")
+        sel_layout.setSpacing(8)
+
+        self._select_all_btn = QPushButton("✓  Tout sélectionner")
         self._select_all_btn.clicked.connect(self._select_all)
         sel_layout.addWidget(self._select_all_btn)
 
-        self._clear_all_btn = QPushButton("Tout désélectionner")
+        self._clear_all_btn = QPushButton("✗  Tout désélectionner")
         self._clear_all_btn.clicked.connect(self._clear_all)
         sel_layout.addWidget(self._clear_all_btn)
 
-        self._filter_by_tag_btn = QPushButton("Filtrer par étiquette")
+        self._filter_by_tag_btn = QPushButton("🏷️  Filtrer par étiquette")
         self._filter_by_tag_btn.clicked.connect(self._filter_by_tag)
         sel_layout.addWidget(self._filter_by_tag_btn)
 
-        self._show_all_btn = QPushButton("Tout afficher")
+        self._show_all_btn = QPushButton("🔄  Tout afficher")
         self._show_all_btn.clicked.connect(self.refresh)
         sel_layout.addWidget(self._show_all_btn)
 
@@ -96,12 +104,14 @@ class GenerateScreen(QWidget):
         scroll.setWidgetResizable(True)
         scroll_widget = QWidget()
         self._project_layout = QVBoxLayout(scroll_widget)
-        self._project_layout.setContentsMargins(0, 0, 0, 0)
+        self._project_layout.setContentsMargins(8, 8, 8, 8)
+        self._project_layout.setSpacing(6)
         scroll.setWidget(scroll_widget)
         layout.addWidget(scroll)
 
         # Template and format selection
         options_layout = QHBoxLayout()
+        options_layout.setSpacing(12)
 
         self._template_label = QLabel("Modèle:")
         options_layout.addWidget(self._template_label)
@@ -109,6 +119,8 @@ class GenerateScreen(QWidget):
         self._template_combo = QComboBox()
         self._load_templates()
         options_layout.addWidget(self._template_combo)
+
+        options_layout.addSpacing(24)
 
         self._format_label = QLabel("Format:")
         options_layout.addWidget(self._format_label)
@@ -118,18 +130,22 @@ class GenerateScreen(QWidget):
         self._format_combo.addItem("Markdown", "markdown")
         options_layout.addWidget(self._format_combo)
 
+        options_layout.addStretch()
+
         layout.addLayout(options_layout)
 
         # Generate button
         btn_layout = QHBoxLayout()
         btn_layout.addStretch()
-        self._generate_btn = QPushButton("📄 Générer le CV")
+        self._generate_btn = QPushButton("📄  Générer le CV")
+        self._generate_btn.setObjectName("primary")
         self._generate_btn.clicked.connect(self._on_generate)
         btn_layout.addWidget(self._generate_btn)
         layout.addLayout(btn_layout)
 
         # Status label
         self._status_label = QLabel("")
+        self._status_label.setObjectName("status")
         layout.addWidget(self._status_label)
 
     def refresh(self) -> None:

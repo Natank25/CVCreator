@@ -4,6 +4,7 @@ from typing import Dict, List
 
 from PyQt6.QtWidgets import (
     QHBoxLayout,
+    QLabel,
     QPushButton,
     QFormLayout,
     QLineEdit,
@@ -17,6 +18,7 @@ from PyQt6.QtWidgets import (
 from src.models.personal import PersonalInfo
 from src.utils.file_io import read_yaml, write_yaml
 from src.cli.options import PERSONAL_FILE
+from PyQt6.QtCore import Qt
 
 
 class PersonalScreen(QWidget):
@@ -31,32 +33,42 @@ class PersonalScreen(QWidget):
     def _setup_ui(self) -> None:
         """Set up the screen UI."""
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(24, 24, 24, 24)
+        layout.setSpacing(16)
+
+        # Section title
+        title = QLabel("Informations Personnelles")
+        title.setObjectName("section_title")
+        layout.addWidget(title)
 
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll_widget = QWidget()
         form_layout = QFormLayout(scroll_widget)
+        form_layout.setSpacing(14)
 
         self._name_input = QLineEdit()
         self._name_input.setPlaceholderText("Prénom Nom")
         form_layout.addRow("Nom:", self._name_input)
 
         contact_layout = QHBoxLayout()
+        contact_layout.setSpacing(12)
         self._email_input = QLineEdit()
         self._email_input.setPlaceholderText("email@exemple.com")
         self._phone_input = QLineEdit()
         self._phone_input.setPlaceholderText("+33 6 12 34 56 78")
-        contact_layout.addWidget(self._email_input)
-        contact_layout.addWidget(self._phone_input)
+        contact_layout.addWidget(self._email_input, 1)
+        contact_layout.addWidget(self._phone_input, 1)
         form_layout.addRow("Email / Téléphone:", contact_layout)
 
         address_layout = QHBoxLayout()
+        address_layout.setSpacing(12)
         self._address_input = QLineEdit()
         self._address_input.setPlaceholderText("Adresse")
         self._linkedin_input = QLineEdit()
         self._linkedin_input.setPlaceholderText("https://linkedin.com/in/...")
-        address_layout.addWidget(self._address_input)
-        address_layout.addWidget(self._linkedin_input)
+        address_layout.addWidget(self._address_input, 1)
+        address_layout.addWidget(self._linkedin_input, 1)
         form_layout.addRow("Adresse / LinkedIn:", address_layout)
 
         self._summary_input = QTextEdit()
@@ -74,7 +86,8 @@ class PersonalScreen(QWidget):
         # Save button
         btn_layout = QHBoxLayout()
         btn_layout.addStretch()
-        self._save_btn = QPushButton("💾 Enregistrer")
+        self._save_btn = QPushButton("💾  Enregistrer")
+        self._save_btn.setObjectName("primary")
         self._save_btn.clicked.connect(self._on_save)
         btn_layout.addWidget(self._save_btn)
         layout.addLayout(btn_layout)

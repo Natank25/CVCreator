@@ -16,6 +16,7 @@ from PyQt6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+from PyQt6.QtCore import Qt
 
 from src.models.project import Project
 from src.ui.widgets.tag_input import TagInputWidget
@@ -43,15 +44,18 @@ class ProjectFormDialog(QDialog):
         """Set up the dialog UI."""
         title = "Modifier le Projet" if self._project else "Nouveau Projet"
         self.setWindowTitle(title)
-        self.setMinimumSize(500, 600)
+        self.setMinimumSize(520, 620)
 
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(20, 20, 20, 20)
+        layout.setSpacing(12)
 
         # Scroll area for form
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll_widget = QWidget()
         form_layout = QFormLayout(scroll_widget)
+        form_layout.setSpacing(12)
 
         # Title
         self._title_input = QLineEdit()
@@ -75,30 +79,33 @@ class ProjectFormDialog(QDialog):
 
         # Dates
         date_layout = QHBoxLayout()
+        date_layout.setSpacing(12)
         self._start_date_input = QLineEdit()
         self._start_date_input.setPlaceholderText("JJ-MM-AAAA ou MM-AAAA")
         self._end_date_input = QLineEdit()
         self._end_date_input.setPlaceholderText("JJ-MM-AAAA ou MM-AAAA (vide si en cours)")
         date_layout.addWidget(QLabel("Début:"))
-        date_layout.addWidget(self._start_date_input)
+        date_layout.addWidget(self._start_date_input, 1)
         date_layout.addWidget(QLabel("Fin:"))
-        date_layout.addWidget(self._end_date_input)
+        date_layout.addWidget(self._end_date_input, 1)
         form_layout.addRow("Dates:", date_layout)
 
         # Links
         links_layout = QHBoxLayout()
+        links_layout.setSpacing(12)
         self._github_input = QLineEdit()
         self._github_input.setPlaceholderText("https://github.com/...")
         self._demo_input = QLineEdit()
         self._demo_input.setPlaceholderText("https://demo...")
         links_layout.addWidget(QLabel("GitHub:"))
-        links_layout.addWidget(self._github_input)
+        links_layout.addWidget(self._github_input, 1)
         links_layout.addWidget(QLabel("Démo:"))
-        links_layout.addWidget(self._demo_input)
+        links_layout.addWidget(self._demo_input, 1)
         form_layout.addRow("Liens:", links_layout)
 
         # Project type
         type_layout = QHBoxLayout()
+        type_layout.setSpacing(20)
         self._type_personal = QRadioButton("Personnel")
         self._type_academic = QRadioButton("Académique")
         self._type_personal.setChecked(True)

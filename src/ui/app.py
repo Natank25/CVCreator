@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import sys
-from typing import Optional
 
 from PyQt6.QtWidgets import (
     QApplication,
@@ -12,10 +11,9 @@ from PyQt6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QFont
 
-from src.cli.options import PROJECTS_FILE, TEMPLATES_DIR_PATH
+from src.cli.options import PROJECTS_FILE
 from src.services.project_service import ProjectService
 from src.ui.screens.projects import ProjectsScreen
 from src.ui.screens.personal import PersonalScreen
@@ -23,6 +21,7 @@ from src.ui.screens.education import EducationScreen
 from src.ui.screens.experience import ExperienceScreen
 from src.ui.screens.generate import GenerateScreen
 from src.ui.screens.configs import ConfigsScreen
+from src.ui.theme import DARK_THEME
 
 
 class MainWindow(QMainWindow):
@@ -31,7 +30,7 @@ class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("CVCreator")
-        self.setMinimumSize(900, 600)
+        self.setMinimumSize(1000, 650)
 
         self._project_service = ProjectService(PROJECTS_FILE)
 
@@ -44,17 +43,21 @@ class MainWindow(QMainWindow):
 
         # Sidebar
         self._sidebar = QWidget()
-        self._sidebar.setFixedWidth(180)
+        self._sidebar.setObjectName("sidebar")
+        self._sidebar.setFixedWidth(200)
         sidebar_layout = QVBoxLayout(self._sidebar)
-        sidebar_layout.setContentsMargins(8, 8, 8, 8)
-        sidebar_layout.setSpacing(4)
+        sidebar_layout.setContentsMargins(12, 12, 12, 12)
+        sidebar_layout.setSpacing(2)
 
         # Title
         title_btn = QPushButton("📄 CVCreator")
-        title_btn.setFont(QFont("Arial", 14, QFont.Weight.Bold))
-        title_btn.setFixedHeight(50)
+        title_btn.setFont(QFont("Segoe UI", 16, QFont.Weight.Bold))
+        title_btn.setFixedHeight(56)
         title_btn.setEnabled(False)
         sidebar_layout.addWidget(title_btn)
+
+        # Spacer after title
+        sidebar_layout.addSpacing(8)
 
         # Navigation buttons
         self._nav_buttons: list[tuple[QPushButton, str]] = []
@@ -63,42 +66,42 @@ class MainWindow(QMainWindow):
         # Projects
         projects_screen = ProjectsScreen(self._project_service)
         screens_map["projects"] = projects_screen
-        btn = self._add_nav_btn("📁 Projets", sidebar_layout)
+        btn = self._add_nav_btn("📁  Projets", sidebar_layout)
         btn.clicked.connect(lambda: self._switch_to("projects"))
         self._nav_buttons.append((btn, "projects"))
 
         # Personal
         personal_screen = PersonalScreen()
         screens_map["personal"] = personal_screen
-        btn = self._add_nav_btn("👤 Personnel", sidebar_layout)
+        btn = self._add_nav_btn("👤  Personnel", sidebar_layout)
         btn.clicked.connect(lambda: self._switch_to("personal"))
         self._nav_buttons.append((btn, "personal"))
 
         # Education
         education_screen = EducationScreen()
         screens_map["education"] = education_screen
-        btn = self._add_nav_btn("🎓 Formation", sidebar_layout)
+        btn = self._add_nav_btn("🎓  Formation", sidebar_layout)
         btn.clicked.connect(lambda: self._switch_to("education"))
         self._nav_buttons.append((btn, "education"))
 
         # Experience
         experience_screen = ExperienceScreen()
         screens_map["experience"] = experience_screen
-        btn = self._add_nav_btn("💼 Expérience", sidebar_layout)
+        btn = self._add_nav_btn("💼  Expérience", sidebar_layout)
         btn.clicked.connect(lambda: self._switch_to("experience"))
         self._nav_buttons.append((btn, "experience"))
 
         # Generate
         generate_screen = GenerateScreen(self._project_service)
         screens_map["generate"] = generate_screen
-        btn = self._add_nav_btn("📄 Générer CV", sidebar_layout)
+        btn = self._add_nav_btn("📝  Générer CV", sidebar_layout)
         btn.clicked.connect(lambda: self._switch_to("generate"))
         self._nav_buttons.append((btn, "generate"))
 
         # Configs
         configs_screen = ConfigsScreen()
         screens_map["configs"] = configs_screen
-        btn = self._add_nav_btn("⚙️ Configs", sidebar_layout)
+        btn = self._add_nav_btn("⚙️  Configs", sidebar_layout)
         btn.clicked.connect(lambda: self._switch_to("configs"))
         self._nav_buttons.append((btn, "configs"))
 
@@ -121,18 +124,8 @@ class MainWindow(QMainWindow):
     def _add_nav_btn(self, text: str, layout: QVBoxLayout) -> QPushButton:
         """Add a navigation button to the sidebar."""
         btn = QPushButton(text)
-        btn.setFixedHeight(40)
-        btn.setStyleSheet("""
-            QPushButton {
-                text-align: left;
-                padding-left: 12px;
-                background-color: transparent;
-                border: none;
-            }
-            QPushButton:hover {
-                background-color: #e0e0e0;
-            }
-        """)
+        btn.setCheckable(True)
+        btn.setFixedHeight(42)
         layout.addWidget(btn)
         return btn
 
@@ -146,33 +139,9 @@ class MainWindow(QMainWindow):
 
         if idx >= 0:
             self._stack.setCurrentIndex(idx)
-            # Highlight active button
+            # Use checked state for active button highlighting (via stylesheet)
             for btn, name in self._nav_buttons:
-                if name == screen_name:
-                    btn.setStyleSheet("""
-                        QPushButton {
-                            text-align: left;
-                            padding-left: 12px;
-                            background-color: #d0d0d0;
-                            border: none;
-                            font-weight: bold;
-                        }
-                        QPushButton:hover {
-                            background-color: #c0c0c0;
-                        }
-                    """)
-                else:
-                    btn.setStyleSheet("""
-                        QPushButton {
-                            text-align: left;
-                            padding-left: 12px;
-                            background-color: transparent;
-                            border: none;
-                        }
-                        QPushButton:hover {
-                            background-color: #e0e0e0;
-                        }
-                    """)
+                btn.setChecked(name == screen_name)
 
     def refresh_all(self) -> None:
         """Refresh all screens."""
@@ -185,6 +154,7 @@ def run() -> int:
     """Launch the PyQt6 GUI application."""
     app = QApplication(sys.argv)
     app.setStyle("Fusion")  # Consistent cross-platform style
+    app.setStyleSheet(DARK_THEME)
     window = MainWindow()
     window.show()
     return app.exec()

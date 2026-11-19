@@ -37,14 +37,17 @@ class ExperienceFormDialog(QDialog):
         """Set up the dialog UI."""
         title = "Modifier l'Expérience" if self._experience else "Nouvelle Expérience"
         self.setWindowTitle(title)
-        self.setMinimumSize(450, 400)
+        self.setMinimumSize(480, 420)
 
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(20, 20, 20, 20)
+        layout.setSpacing(12)
 
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll_widget = QWidget()
         form_layout = QFormLayout(scroll_widget)
+        form_layout.setSpacing(12)
 
         self._company_input = QLineEdit()
         self._company_input.setPlaceholderText("Ex: Entreprise SA")

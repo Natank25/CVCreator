@@ -37,14 +37,17 @@ class EducationFormDialog(QDialog):
         """Set up the dialog UI."""
         title = "Modifier la Formation" if self._education else "Nouvelle Formation"
         self.setWindowTitle(title)
-        self.setMinimumSize(450, 400)
+        self.setMinimumSize(480, 420)
 
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(20, 20, 20, 20)
+        layout.setSpacing(12)
 
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll_widget = QWidget()
         form_layout = QFormLayout(scroll_widget)
+        form_layout.setSpacing(12)
 
         self._institution_input = QLineEdit()
         self._institution_input.setPlaceholderText("Ex: EPITECH Paris")
