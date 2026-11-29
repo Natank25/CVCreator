@@ -1,20 +1,61 @@
 projects:
-- title: R-Type
-  description: R-Type est un moteur de jeux
-  technologies:
-  - C++
-  - Réseau
-  tags:
-  - tag1
-  - tag2
-  start_date: 28-09-2026
-  end_date: 08-11-2026
-- title: Projet Test
-  description: Un projet de test
-  technologies:
-  - Python
-  - Click
-  tags:
-  - fullstack
-  - cli
-  start_date: 01-01-2024
+  - title: "Zappy"
+    description: "Simulation réseau multijoueur d'une planète où des équipes d'IA cherchent à atteindre le niveau 8, composée d'un serveur, de clients IA et d'une interface graphique. J'ai pris en charge l'architecture et le rendu de l'interface graphique."
+    technologies:
+      - C
+      - C++
+      - Python
+      - SFML
+    tags:
+      - jeu
+      - réseau
+      - rendu
+      - architecture
+      - "3d"
+    project_type: academic
+    member_count: 6
+
+  - title: "R-Type"
+    description: "Remake multijoueur de R-Type sur un moteur de jeu modulaire maison : serveur autoritaire en UDP, architecture ECS, scripts Lua et modules chargés dynamiquement. J'ai travaillé sur l'architecture globale, le moteur de jeu et le rendu."
+    technologies:
+      - C++23
+      - SFML 3
+      - ECS
+      - UDP
+      - Lua
+    tags:
+      - jeu
+      - réseau
+      - rendu
+      - architecture
+      - plugins
+    project_type: academic
+    member_count: 4
+
+  - title: "Raytracer"
+    description: "Raytracer 3D extensible qui rend des scènes configurables en images PPM ou dans une fenêtre interactive, avec réflexions, réfractions et rendu multithreadé. J'ai conçu l'infrastructure de plugins, les lumières ponctuelles et spot, et un plugin d'import de modèles OBJ."
+    technologies:
+      - C++20
+      - SFML
+      - libconfig++
+      - Multithreading
+    tags:
+      - rendu
+      - architecture
+      - plugins
+      - "3d"
+    project_type: academic
+    member_count: 4
+
+  - title: "AREA"
+    description: "Plateforme d'automatisation type Zapier / IFTTT avec serveur d'application, client web et client mobile, qui relie des services tiers par des workflows automatiques. Je m'occupe du backend."
+    technologies:
+      - OpenID Connect
+      - OAuth 2.0
+    tags:
+      - backend
+      - web
+      - mobile
+      - authentification
+    project_type: academic
+    member_count: 4

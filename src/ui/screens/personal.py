@@ -10,9 +10,13 @@ from PyQt6.QtWidgets import (
     QLineEdit,
     QMessageBox,
     QScrollArea,
+    QTableWidget,
+    QTableWidgetItem,
     QTextEdit,
     QVBoxLayout,
     QWidget,
+    QHeaderView,
+    QAbstractItemView,
 )
 
 from src.models.personal import PersonalInfo
@@ -22,7 +26,7 @@ from PyQt6.QtCore import Qt
 
 
 class PersonalScreen(QWidget):
-    """Screen for editing personal info (name, contact, summary, skills)."""
+    """Screen for editing personal info, including languages and interests."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -76,9 +80,49 @@ class PersonalScreen(QWidget):
         self._summary_input.setMaximumHeight(120)
         form_layout.addRow("Résumé:", self._summary_input)
 
-        self._skills_input = QLineEdit()
-        self._skills_input.setPlaceholderText("Python, JavaScript, Docker (séparés par des virgules)")
-        form_layout.addRow("Compétences:", self._skills_input)
+        self._languages_input = QLineEdit()
+        self._languages_input.setPlaceholderText("Français, Anglais")
+        form_layout.addRow("Langues:", self._languages_input)
+
+        self._interests_input = QLineEdit()
+        self._interests_input.setPlaceholderText("Lecture, randonnée")
+        form_layout.addRow("Centres d’intérêt:", self._interests_input)
+
+        skills_widget = QWidget()
+        skills_layout = QVBoxLayout(skills_widget)
+        skills_layout.setContentsMargins(0, 0, 0, 0)
+        self._skill_sections_table = QTableWidget(0, 2)
+        self._skill_sections_table.setHorizontalHeaderLabels(
+            ["Sous-section", "Compétences (séparées par des virgules)"]
+        )
+        self._skill_sections_table.horizontalHeader().setSectionResizeMode(
+            0, QHeaderView.ResizeMode.ResizeToContents
+        )
+        self._skill_sections_table.horizontalHeader().setSectionResizeMode(
+            1, QHeaderView.ResizeMode.Stretch
+        )
+        self._skill_sections_table.verticalHeader().hide()
+        self._skill_sections_table.setSelectionBehavior(
+            QAbstractItemView.SelectionBehavior.SelectRows
+        )
+        self._skill_sections_table.setSelectionMode(
+            QAbstractItemView.SelectionMode.SingleSelection
+        )
+        self._skill_sections_table.setMinimumHeight(120)
+        skills_layout.addWidget(self._skill_sections_table)
+
+        skill_buttons_layout = QHBoxLayout()
+        self._add_skill_section_btn = QPushButton("Ajouter une sous-section")
+        self._add_skill_section_btn.clicked.connect(
+            lambda checked=False: self._add_skill_section()
+        )
+        self._remove_skill_section_btn = QPushButton("Supprimer la sous-section")
+        self._remove_skill_section_btn.clicked.connect(self._remove_skill_section)
+        skill_buttons_layout.addWidget(self._add_skill_section_btn)
+        skill_buttons_layout.addWidget(self._remove_skill_section_btn)
+        skill_buttons_layout.addStretch()
+        skills_layout.addLayout(skill_buttons_layout)
+        form_layout.addRow("Compétences:", skills_widget)
 
         scroll.setWidget(scroll_widget)
         layout.addWidget(scroll)
@@ -113,7 +157,53 @@ class PersonalScreen(QWidget):
         self._address_input.setText(contact.get("address", ""))
         self._linkedin_input.setText(contact.get("linkedin", ""))
         self._summary_input.setPlainText(self._personal.summary or "")
-        self._skills_input.setText(", ".join(self._personal.skills or []))
+        self._languages_input.setText(", ".join(self._personal.languages))
+        self._interests_input.setText(", ".join(self._personal.interests))
+        self._skill_sections_table.setRowCount(0)
+        for section, skills in self._personal.skills.items():
+            self._add_skill_section(section, skills)
+
+    def _add_skill_section(
+        self, section: str = "", skills: List[str] | None = None
+    ) -> None:
+        """Add an editable skill subsection row."""
+        row = self._skill_sections_table.rowCount()
+        self._skill_sections_table.insertRow(row)
+        self._skill_sections_table.setItem(row, 0, QTableWidgetItem(section))
+        self._skill_sections_table.setItem(
+            row, 1, QTableWidgetItem(", ".join(skills or []))
+        )
+
+    def _remove_skill_section(self) -> None:
+        """Remove the selected skill subsection row."""
+        rows = {index.row() for index in self._skill_sections_table.selectedIndexes()}
+        for row in sorted(rows, reverse=True):
+            self._skill_sections_table.removeRow(row)
+
+    def _get_skill_sections(self) -> Dict[str, List[str]] | None:
+        """Collect non-empty skill subsections from the form."""
+        sections: Dict[str, List[str]] = {}
+        for row in range(self._skill_sections_table.rowCount()):
+            section_item = self._skill_sections_table.item(row, 0)
+            skills_item = self._skill_sections_table.item(row, 1)
+            section = section_item.text().strip() if section_item else ""
+            if not section:
+                continue
+            if section.casefold() in {name.casefold() for name in sections}:
+                QMessageBox.warning(
+                    self, "Erreur", "Les noms des sous-sections doivent être uniques."
+                )
+                return None
+            skills_raw = skills_item.text() if skills_item else ""
+            skills = [skill.strip() for skill in skills_raw.split(",") if skill.strip()]
+            if skills:
+                sections[section] = skills
+        return sections
+
+    @staticmethod
+    def _get_list_values(value: str) -> List[str]:
+        """Collect comma-separated, non-empty values from a form field."""
+        return [item.strip() for item in value.split(",") if item.strip()]
 
     def _on_save(self) -> None:
         """Save personal info to file."""
@@ -136,14 +226,21 @@ class PersonalScreen(QWidget):
         if linkedin:
             contact["linkedin"] = linkedin
 
-        skills_raw = self._skills_input.text().strip()
-        skills = [s.strip() for s in skills_raw.split(",") if s.strip()] if skills_raw else []
+        skills = self._get_skill_sections()
+        if skills is None:
+            return
 
         if self._personal is not None:
             self._personal.name = name
             self._personal.contact = contact
             self._personal.summary = self._summary_input.toPlainText().strip()
             self._personal.skills = skills
+            self._personal.languages = self._get_list_values(
+                self._languages_input.text()
+            )
+            self._personal.interests = self._get_list_values(
+                self._interests_input.text()
+            )
             write_yaml(PERSONAL_FILE, self._personal.to_dict())
             QMessageBox.information(self, "Succès", "Informations personnelles enregistrées.")
         else:
@@ -152,6 +249,8 @@ class PersonalScreen(QWidget):
                 contact=contact,
                 summary=self._summary_input.toPlainText().strip(),
                 skills=skills,
+                languages=self._get_list_values(self._languages_input.text()),
+                interests=self._get_list_values(self._interests_input.text()),
                 education=[],
                 experience=[],
             )

@@ -16,6 +16,7 @@ from PyQt6.QtWidgets import (
     QVBoxLayout,
     QWidget,
     QMessageBox,
+    QStyledItemDelegate,
 )
 
 @dataclass
@@ -30,6 +31,22 @@ class ColumnDef:
     value: Optional[Callable[[Any], str]] = None
     # Lambda that checks whether the cell has a meaningful value
     has_value: Optional[Callable[[Any], bool]] = None
+    # Lambda that returns a replacement entity after an inline edit
+    edit_value: Optional[Callable[[Any, str], Any]] = None
+
+
+class _CellBoundedEditorDelegate(QStyledItemDelegate):
+    """Keep inline editors within their table cells, even for long values."""
+
+    def createEditor(self, parent, option, index):
+        editor = super().createEditor(parent, option, index)
+        editor.setMaximumWidth(option.rect.width())
+        editor.setStyleSheet("padding: 0px 4px;")
+        return editor
+
+    def updateEditorGeometry(self, editor, option, index) -> None:
+        editor.setMaximumWidth(option.rect.width())
+        editor.setGeometry(option.rect)
 
 
 @dataclass
@@ -179,6 +196,50 @@ class YamlDirStorage(Storage):
             filepath = os.path.join(self._directory, f"{name}.yaml")
             write_yaml(filepath, self._to_dict(item))
 
+    def edit(self, old_item: Any, new_item: Any, items: List[Any]) -> None:
+        """Update one YAML entity, preserving unrelated files in the directory."""
+        import os
+
+        old_name = str(getattr(old_item, self._name_attr))
+        new_name = str(getattr(new_item, self._name_attr)).strip()
+        if (
+            not old_name
+            or "/" in old_name
+            or "\\" in old_name
+            or not new_name
+            or "/" in new_name
+            or "\\" in new_name
+        ):
+            raise ValueError("Le nom ne peut pas être vide ni contenir de séparateur de chemin.")
+
+        if any(
+            item is not old_item
+            and str(getattr(item, self._name_attr)).casefold() == new_name.casefold()
+            for item in items
+        ):
+            raise ValueError(f"Une configuration nommée '{new_name}' existe déjà.")
+
+        old_paths = [
+            os.path.join(self._directory, f"{old_name}{extension}")
+            for extension in (".yaml", ".yml")
+            if os.path.exists(os.path.join(self._directory, f"{old_name}{extension}"))
+        ]
+        new_path = os.path.join(self._directory, f"{new_name}.yaml")
+        if os.path.exists(new_path) and new_path not in old_paths:
+            raise ValueError(f"Une configuration nommée '{new_name}' existe déjà.")
+
+        from src.utils.file_io import write_yaml
+
+        write_yaml(new_path, self._to_dict(new_item))
+        for old_path in old_paths:
+            if old_path != new_path:
+                os.remove(old_path)
+
+        try:
+            items[items.index(old_item)] = new_item
+        except ValueError:
+            pass
+
 
 class ServiceStorage(Storage):
     """
@@ -290,10 +351,6 @@ class EntityTableScreenBase(QWidget):
         self._add_btn.clicked.connect(self._on_add)
         toolbar.addWidget(self._add_btn)
 
-        self._edit_btn = QPushButton("✏️  Modifier")
-        self._edit_btn.clicked.connect(self._on_edit)
-        toolbar.addWidget(self._edit_btn)
-
         self._delete_btn = QPushButton("🗑️  Supprimer")
         self._delete_btn.setObjectName("danger")
         self._delete_btn.clicked.connect(self._on_delete)
@@ -315,7 +372,7 @@ class EntityTableScreenBase(QWidget):
         self._table.setColumnCount(len(columns))
         self._table.setHorizontalHeaderLabels([col.header for col in columns])
         self._table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
-        self._table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self._configure_inline_editing()
         self._table.setAlternatingRowColors(True)
         self._table.horizontalHeader().setStretchLastSection(True)
         self._table.selectionModel().selectionChanged.connect(self._on_selection_changed)
@@ -344,6 +401,7 @@ class EntityTableScreenBase(QWidget):
         """Update the table with current items."""
         assert self._table is not None
         columns = self._descriptor.columns
+        self._table.blockSignals(True)
         self._table.setRowCount(len(self._items))
 
         for i, entity in enumerate(self._items):
@@ -359,6 +417,8 @@ class EntityTableScreenBase(QWidget):
 
                 item = QTableWidgetItem(value)
                 item.setFlags(Qt.ItemFlag.ItemIsSelectable | Qt.ItemFlag.ItemIsEnabled)
+                if col_def.edit_value is not None:
+                    item.setFlags(item.flags() | Qt.ItemFlag.ItemIsEditable)
                 if has_val and col_def.color:
                     item.setForeground(QColor(col_def.color))
                 elif not has_val and col_def.empty_color:
@@ -368,14 +428,53 @@ class EntityTableScreenBase(QWidget):
         for col_idx, col_def in enumerate(columns):
             self._table.setColumnWidth(col_idx, col_def.width)
 
-        self._table.resizeColumnsToContents()
+        self._table.blockSignals(False)
         self._update_action_buttons()
+
+    def _configure_inline_editing(self) -> None:
+        """Enable editing only for columns that define an update callback."""
+        assert self._table is not None
+        self._table.setEditTriggers(
+            QTableWidget.EditTrigger.DoubleClicked
+            | QTableWidget.EditTrigger.EditKeyPressed
+        )
+        self._table.setTextElideMode(Qt.TextElideMode.ElideRight)
+        self._table.setWordWrap(False)
+        self._table.setItemDelegate(_CellBoundedEditorDelegate(self._table))
+        self._table.setToolTip("Double-cliquez sur une cellule modifiable ou appuyez sur F2.")
+        self._table.itemChanged.connect(self._on_item_changed)
+
+    def _on_item_changed(self, item: QTableWidgetItem) -> None:
+        """Persist a changed cell through the configured storage backend."""
+        row, column = item.row(), item.column()
+        if row < 0 or row >= len(self._items):
+            return
+        if column < 0 or column >= len(self._descriptor.columns):
+            return
+
+        edit_value = self._descriptor.columns[column].edit_value
+        if edit_value is None:
+            return
+
+        old_entity = self._items[row]
+        try:
+            new_entity = edit_value(old_entity, item.text())
+            if new_entity != old_entity:
+                self._descriptor.storage.edit(old_entity, new_entity, self._items)
+            self.refresh()
+        except Exception as error:
+            QMessageBox.warning(self, "Erreur", f"Impossible d'enregistrer la modification: {error}")
+            self.refresh()
 
     # ------------------------------------------------------------------ #
     #  Selection handling
     # ------------------------------------------------------------------ #
 
     def _on_selection_changed(self) -> None:
+        assert self._table is not None
+        selection_model = self._table.selectionModel()
+        if not selection_model.hasSelection():
+            selection_model.clearCurrentIndex()
         self._update_action_buttons()
 
     def _update_action_buttons(self) -> None:

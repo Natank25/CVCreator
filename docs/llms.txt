@@ -1,0 +1,17 @@
+# CVCreator Documentation for LLMs
+
+> Focused references for assistants working with CVCreator personal data, project data, and CV templates.
+
+For personal and project data files, use only the corresponding standalone reference; each contains the complete authoring contract and does not require consulting code or another guide. The original guides remain available for human-oriented walkthroughs.
+
+## Guides
+
+- [Personal YAML — canonical reference](PERSONAL_GUIDE_LLM.md): Complete, standalone specification for creating or editing `data/personal.yaml`.
+- [Projects YAML — canonical reference](PROJECTS_GUIDE_LLM.md): Complete, standalone specification for creating or editing `data/projects.yaml`.
+- [CV template authoring](TEMPLATE_GUIDE_LLM.md): Jinja2 context, filters, rendering/export behavior, and template requirements.
+
+## Scope
+
+- The projects reference is the sole source of truth for authoring `data/projects.yaml`.
+- The personal reference is the sole source of truth for authoring `data/personal.yaml`.
+- The template reference covers CV template authoring; the projects reference is not needed for template tasks.

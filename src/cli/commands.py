@@ -65,6 +65,25 @@ def _prompt_date(prompt: str, default: str = "") -> str:
         click.echo("  → Format de date invalide. Utilisez JJ-MM-AAAA ou MM-AAAA.", err=True)
 
 
+def _prompt_member_count(prompt: str, default: Optional[int] = None) -> Optional[int]:
+    """Demander un nombre de membres facultatif et valider sa valeur."""
+    while True:
+        value = click.prompt(
+            prompt,
+            default="" if default is None else str(default),
+            show_default=default is not None,
+        ).strip()
+        if not value:
+            return None
+        try:
+            member_count = int(value)
+            if member_count > 0:
+                return member_count
+        except ValueError:
+            pass
+        click.echo("  → Entrez un entier positif ou laissez vide.", err=True)
+
+
 def _prompt_links() -> dict[str, str]:
     """Demander des liens un par un."""
     links: dict[str, str] = {}
@@ -250,6 +269,7 @@ def add_project() -> None:
 
     title = _prompt_non_empty("  Titre")
     description = _prompt_non_empty("  Description")
+    member_count = _prompt_member_count("  Nombre de membres (facultatif)")
     technologies = _prompt_comma_list("  Technologies (séparées par des virgules)")
     tags = _prompt_comma_list("  Étiquettes (séparées par des virgules)")
     start_date = _prompt_date("  Date de début (JJ-MM-AAAA ou MM-AAAA)")
@@ -266,6 +286,7 @@ def add_project() -> None:
         end_date=end_date if end_date else None,
         links=links,
         project_type=project_type,
+        member_count=member_count,
     )
 
     service = ProjectService(PROJECTS_FILE)
@@ -297,6 +318,7 @@ def list_projects() -> None:
         duration = calculate_duration(p.start_date, p.end_date)
         click.echo(f"  {i}. {p.title}")
         click.echo(f"     Type : {type_label}")
+        click.echo(f"     Membres : {p.member_count if p.member_count is not None else '—'}")
         if duration:
             click.echo(f"     Période : {period} ({duration})")
         else:
@@ -324,6 +346,7 @@ def edit_project() -> None:
     click.echo(f"\n=== Modification : {p.title} ===\n")
 
     description = _prompt_non_empty("  Description", p.description)
+    member_count = _prompt_member_count("  Nombre de membres (facultatif)", p.member_count)
     technologies = _prompt_comma_list(
         "  Technologies (séparées par des virgules)",
         ", ".join(p.technologies),
@@ -359,6 +382,7 @@ def edit_project() -> None:
             end_date=end_date if end_date else None,
             links=links,
             project_type=project_type,
+            member_count=member_count,
         )
         click.echo(f"\n✓ Projet '{p.title}' mis à jour.")
     except ValueError as e:
@@ -667,6 +691,8 @@ def load_config() -> None:
             "\n✗ Informations personnelles introuvables. Modifiez d'abord data/personal.yaml.", err=True
         )
         sys.exit(1)
+
+    personal, selected = filter_svc.apply_content_filters(personal, selected, cfg)
 
     try:
         html = template_svc.render(cfg.template, personal, selected)

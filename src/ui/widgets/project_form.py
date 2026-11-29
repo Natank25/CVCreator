@@ -17,9 +17,11 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 from PyQt6.QtCore import Qt
+from PyQt6.QtGui import QIntValidator
 
 from src.models.project import Project
 from src.ui.widgets.tag_input import TagInputWidget
+from src.ui.widgets.window_sizing import set_default_window_size
 from src.utils.dates import validate_date_format
 
 
@@ -44,7 +46,6 @@ class ProjectFormDialog(QDialog):
         """Set up the dialog UI."""
         title = "Modifier le Projet" if self._project else "Nouveau Projet"
         self.setWindowTitle(title)
-        self.setMinimumSize(520, 620)
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(20, 20, 20, 20)
@@ -67,6 +68,11 @@ class ProjectFormDialog(QDialog):
         self._desc_input.setPlaceholderText("Description du projet...")
         self._desc_input.setMaximumHeight(100)
         form_layout.addRow("Description *:", self._desc_input)
+
+        self._member_count_input = QLineEdit()
+        self._member_count_input.setPlaceholderText("Ex: 4 (laisser vide si inconnu)")
+        self._member_count_input.setValidator(QIntValidator(1, 2147483647, self._member_count_input))
+        form_layout.addRow("Nombre de membres:", self._member_count_input)
 
         # Technologies
         self._tech_input = QLineEdit()
@@ -123,6 +129,7 @@ class ProjectFormDialog(QDialog):
         buttons.accepted.connect(self._on_accept)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
+        set_default_window_size(self, 720, 780, 640, 700)
 
     def _fill_form(self) -> None:
         """Fill form fields with existing project data."""
@@ -130,6 +137,8 @@ class ProjectFormDialog(QDialog):
             return
         self._title_input.setText(self._project.title)
         self._desc_input.setPlainText(self._project.description)
+        if self._project.member_count is not None:
+            self._member_count_input.setText(str(self._project.member_count))
         self._tech_input.setText(", ".join(self._project.technologies))
         self._tag_widget.set_tags(self._project.tags)
         self._start_date_input.setText(self._project.start_date or "")
@@ -152,6 +161,12 @@ class ProjectFormDialog(QDialog):
         description = self._desc_input.toPlainText().strip()
         if not description:
             QMessageBox.warning(self, "Erreur", "La description est obligatoire.")
+            return
+
+        member_count_text = self._member_count_input.text().strip()
+        member_count = int(member_count_text) if member_count_text else None
+        if member_count is not None and member_count < 1:
+            QMessageBox.warning(self, "Erreur", "Le nombre de membres doit être un entier positif.")
             return
 
         start_date = self._start_date_input.text().strip()
@@ -188,6 +203,7 @@ class ProjectFormDialog(QDialog):
             end_date=end_date if end_date else None,
             links=links,
             project_type=project_type,
+            member_count=member_count,
         )
         self.accept()
 

@@ -22,7 +22,9 @@ This guide explains how to create a new CV template for CVCreator. Templates are
 | `personal.name` | `str` | Full name | `"Jean Dupont"` |
 | `personal.contact` | `dict` | Contact details (keys may or may not exist) | See below |
 | `personal.summary` | `str` | Professional summary paragraph | `"Développeur passionné..."` |
-| `personal.skills` | `list[str]` | List of skills | `["Python", "C++", "Docker"]` |
+| `personal.skills` | `dict[str, list[str]]` | Skill subsection names mapped to ordered skill lists | `{"Languages": ["Python", "C++"]}` |
+| `personal.languages` | `list[str]` | Languages as individual strings | `["French", "English"]` |
+| `personal.interests` | `list[str]` | Interests as individual strings | `["Reading", "Hiking"]` |
 | `personal.education` | `list[Education]` | Education entries | See below |
 | `personal.experience` | `list[Experience]` | Work experience entries | See below |
 
@@ -69,6 +71,7 @@ Keys that may be present (check with `{% if %}` before accessing):
 | `project.end_date` | `str` or `None` | End date (None if ongoing) |
 | `project.links` | `dict` | Links (label → URL) |
 | `project.project_type` | `str` | `"personal"` or `"academic"` (may be empty) |
+| `project.member_count` | `int` or `None` | Optional positive number of people on the project team |
 
 ---
 
@@ -172,6 +175,8 @@ A complete template should include:
 4. **Optional sections** (wrapped in `{% if %}`):
    - Résumé Professionnel (`personal.summary`)
    - Compétences (`personal.skills`)
+   - Langues (`personal.languages`)
+   - Centres d’intérêt (`personal.interests`)
    - Projets (`projects`)
    - Expérience Professionnelle (`personal.experience`)
    - Formation (`personal.education`)
@@ -216,9 +221,36 @@ A complete template should include:
     {% if personal.skills %}
     <section>
         <h2>Compétences</h2>
+        {% for subsection, skills in personal.skills.items() %}
+        {% if skills %}
+        <h3>{{ subsection }}</h3>
         <ul>
-            {% for skill in personal.skills %}
+            {% for skill in skills %}
             <li>{{ skill }}</li>
+            {% endfor %}
+        </ul>
+        {% endif %}
+        {% endfor %}
+    </section>
+    {% endif %}
+
+    {% if personal.languages %}
+    <section>
+        <h2>Langues</h2>
+        <ul>
+            {% for language in personal.languages %}
+            <li>{{ language }}</li>
+            {% endfor %}
+        </ul>
+    </section>
+    {% endif %}
+
+    {% if personal.interests %}
+    <section>
+        <h2>Centres d’intérêt</h2>
+        <ul>
+            {% for interest in personal.interests %}
+            <li>{{ interest }}</li>
             {% endfor %}
         </ul>
     </section>

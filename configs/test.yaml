@@ -2,3 +2,6 @@ name: test
 template: minimal
 filter_tags: []
 selected_projects: []
+selected_skill_groups: []
+selected_skills: []
+selected_technologies: []

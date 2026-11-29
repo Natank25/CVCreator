@@ -1,12 +1,15 @@
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Dict, List
 
+from src.models.config import CVConfig
+from src.models.personal import PersonalInfo
 from src.models.project import Project
 
 
 class FilterService:
-    """Handles filtering of projects by tags, date range, or manual selection.
+    """Handles filtering of projects and CV content.
 
     Single responsibility: filtering logic only.
     """
@@ -103,3 +106,50 @@ class FilterService:
             return projects
         normalized = project_type.strip().lower()
         return [p for p in projects if p.project_type.lower() == normalized]
+
+    def apply_content_filters(
+        self,
+        personal: PersonalInfo,
+        projects: List[Project],
+        config: CVConfig,
+    ) -> tuple[PersonalInfo, List[Project]]:
+        """Apply config selections and project overrides without mutating source data."""
+        selected_groups = set(config.selected_skill_groups)
+        selected_skills = {skill.casefold() for skill in config.selected_skills}
+        if selected_groups or selected_skills:
+            filtered_skills = {}
+            for group, skills in personal.skills.items():
+                if selected_groups and group not in selected_groups:
+                    continue
+                matching_skills = [
+                    skill for skill in skills
+                    if not selected_skills or skill.casefold() in selected_skills
+                ]
+                if matching_skills:
+                    filtered_skills[group] = matching_skills
+            personal = replace(personal, skills=filtered_skills)
+
+        if config.selected_technologies:
+            selected_technologies = {
+                technology.casefold() for technology in config.selected_technologies
+            }
+            projects = [
+                replace(
+                    project,
+                    technologies=[
+                        technology for technology in project.technologies
+                        if technology.casefold() in selected_technologies
+                    ],
+                )
+                for project in projects
+            ]
+
+        if config.project_descriptions:
+            projects = [
+                replace(project, description=config.project_descriptions[project.title])
+                if project.title in config.project_descriptions
+                else project
+                for project in projects
+            ]
+
+        return personal, projects

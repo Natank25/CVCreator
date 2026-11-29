@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import List
 
 from src.models.personal import Education
@@ -11,8 +12,17 @@ from src.ui.widgets.entity_table import (
     YamlListStorage,
 )
 from src.ui.widgets.education_form import EducationFormDialog
-from src.utils.dates import format_date_display
 from src.cli.options import PERSONAL_FILE
+from src.utils.dates import validate_date_format
+
+
+def _set_education_date(education: Education, field: str, value: str) -> Education:
+    value = value.strip()
+    if field == "end_date" and value.lower() in ("présent", "present", "—"):
+        value = ""
+    if value and not validate_date_format(value):
+        raise ValueError("Format de date invalide. Utilisez JJ-MM-AAAA ou MM-AAAA.")
+    return replace(education, **{field: value})
 
 _education_storage = YamlListStorage(
     yaml_file=PERSONAL_FILE,
@@ -27,24 +37,31 @@ _BaseEducationScreen = EntityTableScreen(EntityDescriptor(
             "Diplôme", width=160,
             value=lambda e: e.degree,
             has_value=lambda e: bool(e.degree),
+            edit_value=lambda e, value: replace(e, degree=value.strip()),
         ),
         ColumnDef(
             "Établissement", width=180,
             value=lambda e: e.institution,
             has_value=lambda e: bool(e.institution),
+            edit_value=lambda e, value: replace(e, institution=value.strip()),
         ),
         ColumnDef(
-            "Période", width=160,
-            value=lambda e: (
-                f"{format_date_display(e.start_date)} – {format_date_display(e.end_date) or 'Présent'}"
-                if e.start_date else "—"
-            ),
+            "Début", width=110,
+            value=lambda e: e.start_date or "—",
             has_value=lambda e: bool(e.start_date),
+            edit_value=lambda e, value: _set_education_date(e, "start_date", value),
+        ),
+        ColumnDef(
+            "Fin", width=110,
+            value=lambda e: e.end_date or "Présent",
+            has_value=lambda e: bool(e.end_date),
+            edit_value=lambda e, value: _set_education_date(e, "end_date", value),
         ),
         ColumnDef(
             "Description", width=200,
-            value=lambda e: (e.description or "")[:50] + ("..." if len(e.description or "") > 50 else ""),
+            value=lambda e: e.description or "",
             has_value=lambda e: bool(e.description),
+            edit_value=lambda e, value: replace(e, description=value.strip()),
         ),
     ],
     storage=_education_storage,

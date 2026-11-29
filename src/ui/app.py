@@ -22,6 +22,7 @@ from src.ui.screens.experience import ExperienceScreen
 from src.ui.screens.generate import GenerateScreen
 from src.ui.screens.configs import ConfigsScreen
 from src.ui.theme import DARK_THEME
+from src.ui.widgets.window_sizing import set_default_window_size
 
 
 class MainWindow(QMainWindow):
@@ -30,7 +31,6 @@ class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("CVCreator")
-        self.setMinimumSize(1000, 650)
 
         self._project_service = ProjectService(PROJECTS_FILE)
 
@@ -120,6 +120,7 @@ class MainWindow(QMainWindow):
 
         # Default screen
         self._switch_to("projects")
+        set_default_window_size(self, 1440, 900, 1100, 700)
 
     def _add_nav_btn(self, text: str, layout: QVBoxLayout) -> QPushButton:
         """Add a navigation button to the sidebar."""

@@ -8,6 +8,7 @@ from src.utils.file_io import read_yaml, write_yaml
 from src.utils.validators import (
     validate_project_description,
     validate_project_title,
+    validate_member_count,
     validate_tags,
     validate_technologies,
 )
@@ -88,6 +89,10 @@ class ProjectService:
         if desc_error:
             raise ValueError(desc_error)
 
+        member_count_error = validate_member_count(project.member_count)
+        if member_count_error:
+            raise ValueError(member_count_error)
+
         existing = self.get_project(project.title)
         if existing is not None:
             raise ValueError(f"Project '{project.title}' already exists")
@@ -145,6 +150,12 @@ class ProjectService:
 
         if "project_type" in kwargs:
             target.project_type = kwargs["project_type"]
+
+        if "member_count" in kwargs:
+            member_count_error = validate_member_count(kwargs["member_count"])
+            if member_count_error:
+                raise ValueError(member_count_error)
+            target.member_count = kwargs["member_count"]
 
         self._save_projects(projects)
         return target

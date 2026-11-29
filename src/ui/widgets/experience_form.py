@@ -15,6 +15,7 @@ from PyQt6.QtWidgets import (
 )
 
 from src.models.personal import Experience
+from src.ui.widgets.window_sizing import set_default_window_size
 from src.utils.dates import validate_date_format
 
 
@@ -37,7 +38,6 @@ class ExperienceFormDialog(QDialog):
         """Set up the dialog UI."""
         title = "Modifier l'Expérience" if self._experience else "Nouvelle Expérience"
         self.setWindowTitle(title)
-        self.setMinimumSize(480, 420)
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(20, 20, 20, 20)
@@ -79,6 +79,7 @@ class ExperienceFormDialog(QDialog):
         buttons.accepted.connect(self._on_accept)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
+        set_default_window_size(self, 640, 560, 560, 480)
 
     def _fill_form(self) -> None:
         """Fill form fields with existing experience data."""

@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>{{ personal.name }} - CV</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+        @page {
+            size: A4;
+            margin: 0;
+        }
+        body {
+            background: #fff;
+            color: #263238;
+            font-family: Arial, Helvetica, sans-serif;
+            font-size: 9.5pt;
+            line-height: 1.45;
+        }
+        .resume {
+            display: flex;
+            gap: 11mm;
+            margin: 0 auto;
+            max-width: 210mm;
+            min-height: 297mm;
+            padding: 15mm 14mm;
+        }
+        .sidebar {
+            flex: 0 0 59mm;
+            padding-top: 37mm;
+        }
+        .main {
+            flex: 1;
+            min-width: 0;
+        }
+        .profile {
+            margin-bottom: 10mm;
+        }
+        h1 {
+            color: #173f4c;
+            font-size: 25pt;
+            font-weight: 700;
+            letter-spacing: 1.2pt;
+            line-height: 1.1;
+            margin-bottom: 4mm;
+            text-transform: uppercase;
+        }
+        .summary {
+            color: #52636a;
+            font-size: 10pt;
+            line-height: 1.5;
+        }
+        section {
+            margin-bottom: 8mm;
+        }
+        h2 {
+            border-bottom: 1px solid #aebdc2;
+            color: #173f4c;
+            font-size: 10pt;
+            font-weight: 700;
+            letter-spacing: 1.1pt;
+            margin-bottom: 4mm;
+            padding-bottom: 1.5mm;
+            text-transform: uppercase;
+        }
+        .sidebar h2 {
+            font-size: 9.5pt;
+        }
+        .contact div,
+        .skill-group,
+        .language {
+            margin-bottom: 2.5mm;
+        }
+        .contact,
+        .sidebar-content {
+            color: #46575e;
+            font-size: 9pt;
+            overflow-wrap: anywhere;
+        }
+        a {
+            color: inherit;
+            text-decoration: none;
+        }
+        .skill-group h3 {
+            color: #263238;
+            font-size: 9pt;
+            font-weight: 700;
+            margin-bottom: 1mm;
+        }
+        .skill-list {
+            list-style: none;
+        }
+        .skill-list li {
+            margin: 0 0 1mm 2mm;
+        }
+        .skill-list li::before {
+            color: #568393;
+            content: "• ";
+        }
+        .entry {
+            margin-bottom: 5mm;
+            page-break-inside: avoid;
+        }
+        .entry-heading {
+            align-items: baseline;
+            display: flex;
+            gap: 3mm;
+            justify-content: space-between;
+        }
+        .entry h3 {
+            color: #263238;
+            font-size: 10pt;
+            font-weight: 700;
+            line-height: 1.35;
+        }
+        .dates {
+            color: #61747b;
+            flex-shrink: 0;
+            font-size: 8.5pt;
+            text-align: right;
+        }
+        .entry-subtitle {
+            color: #52636a;
+            font-size: 9pt;
+            margin-top: 0.5mm;
+        }
+        .entry p {
+            color: #46575e;
+            font-size: 9pt;
+            margin-top: 1.5mm;
+        }
+        .technologies,
+        .project-links {
+            color: #61747b;
+            font-size: 8.5pt;
+            margin-top: 1.5mm;
+        }
+        .project-links a {
+            color: #235d70;
+            display: inline-block;
+            margin-right: 3mm;
+            text-decoration: underline;
+        }
+        .interest-list {
+            color: #46575e;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1mm 5mm;
+            list-style: none;
+        }
+        .interest-list li::before {
+            color: #568393;
+            content: "• ";
+        }
+        @media screen {
+            body {
+                background: #e9edef;
+            }
+            .resume {
+                background: #fff;
+                box-shadow: 0 2mm 8mm rgba(25, 50, 60, 0.12);
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="resume">
+        <aside class="sidebar">
+            {% if personal.contact.get('phone') or personal.contact.get('email') or personal.contact.get('location') or personal.contact.get('address') or personal.contact.get('linkedin') or personal.contact.get('github') %}
+            <section class="contact">
+                <h2>Contact</h2>
+                {% if personal.contact.get('phone') %}
+                <div><a href="tel:{{ personal.contact.get('phone') }}">{{ personal.contact.get('phone') }}</a></div>
+                {% endif %}
+                {% if personal.contact.get('email') %}
+                <div><a href="mailto:{{ personal.contact.get('email') }}">{{ personal.contact.get('email') }}</a></div>
+                {% endif %}
+                {% if personal.contact.get('location') or personal.contact.get('address') %}
+                <div>{{ personal.contact.get('location') or personal.contact.get('address') }}</div>
+                {% endif %}
+                {% if personal.contact.get('linkedin') %}
+                <div><a href="{{ personal.contact.get('linkedin') }}">{{ personal.contact.get('linkedin') }}</a></div>
+                {% endif %}
+                {% if personal.contact.get('github') %}
+                <div><a href="{{ personal.contact.get('github') }}">{{ personal.contact.get('github') }}</a></div>
+                {% endif %}
+            </section>
+            {% endif %}
+
+            {% set skill_groups = namespace(has_values=false) %}
+            {% for skills in personal.skills.values() %}
+            {% if skills %}
+            {% set skill_groups.has_values = true %}
+            {% endif %}
+            {% endfor %}
+            {% if skill_groups.has_values %}
+            <section class="sidebar-content">
+                <h2>Compétences</h2>
+                {% for subsection, skills in personal.skills.items() %}
+                {% if skills %}
+                <div class="skill-group">
+                    <h3>{{ subsection }}</h3>
+                    <ul class="skill-list">
+                        {% for skill in skills %}
+                        <li>{{ skill }}</li>
+                        {% endfor %}
+                    </ul>
+                </div>
+                {% endif %}
+                {% endfor %}
+            </section>
+            {% endif %}
+
+            {% set languages = personal.languages | select | list %}
+            {% if languages %}
+            <section class="sidebar-content">
+                <h2>Langues</h2>
+                {% for language in languages %}
+                <div class="language">{{ language }}</div>
+                {% endfor %}
+            </section>
+            {% endif %}
+        </aside>
+
+        <main class="main">
+            <header class="profile">
+                <h1>{{ personal.name }}</h1>
+                {% if personal.summary %}
+                <p class="summary">{{ personal.summary }}</p>
+                {% endif %}
+            </header>
+
+            {% if personal.education %}
+            <section>
+                <h2>Formation</h2>
+                {% for education in personal.education %}
+                <article class="entry">
+                    <div class="entry-heading">
+                        <h3>{{ education.institution }}</h3>
+                        {% if education.start_date or education.end_date %}
+                        <div class="dates">
+                            {% if education.start_date %}{{ education.start_date | format_date }}{% endif %}
+                            {% if education.start_date and education.end_date %} – {% endif %}
+                            {% if education.end_date %}{{ education.end_date | format_date }}{% endif %}
+                        </div>
+                        {% endif %}
+                    </div>
+                    {% if education.degree %}
+                    <div class="entry-subtitle">{{ education.degree }}</div>
+                    {% endif %}
+                    {% if education.description %}
+                    <p>{{ education.description }}</p>
+                    {% endif %}
+                </article>
+                {% endfor %}
+            </section>
+            {% endif %}
+
+            {% if projects %}
+            <section>
+                <h2>Projets</h2>
+                {% for project in projects %}
+                <article class="entry">
+                    <div class="entry-heading">
+                        <h3>{{ project.title }}</h3>
+                        {% if project.start_date or project.end_date %}
+                        <div class="dates">
+                            {% if project.start_date %}{{ project.start_date | format_date }}{% endif %}
+                            {% if project.start_date and project.end_date %} – {% endif %}
+                            {% if project.end_date %}{{ project.end_date | format_date }}{% elif project.start_date %}– Présent{% endif %}
+                        </div>
+                        {% endif %}
+                    </div>
+                    {% if project.description %}
+                    <p>{{ project.description }}</p>
+                    {% endif %}
+                    {% if project.technologies %}
+                    <div class="technologies">{{ project.technologies | join(' · ') }}</div>
+                    {% endif %}
+                    {% if project.links %}
+                    <div class="project-links">
+                        {% for label, url in project.links.items() %}
+                        {% if url %}
+                        <a href="{{ url }}">{{ label }}</a>
+                        {% endif %}
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+                </article>
+                {% endfor %}
+            </section>
+            {% endif %}
+
+            {% if personal.experience %}
+            <section>
+                <h2>Expérience professionnelle</h2>
+                {% for experience in personal.experience %}
+                <article class="entry">
+                    <div class="entry-heading">
+                        <h3>{{ experience.position }}</h3>
+                        {% if experience.start_date or experience.end_date %}
+                        <div class="dates">
+                            {% if experience.start_date %}{{ experience.start_date | format_date }}{% endif %}
+                            {% if experience.start_date and experience.end_date %} – {% endif %}
+                            {% if experience.end_date %}{{ experience.end_date | format_date }}{% elif experience.start_date %}– Présent{% endif %}
+                        </div>
+                        {% endif %}
+                    </div>
+                    {% if experience.company %}
+                    <div class="entry-subtitle">{{ experience.company }}</div>
+                    {% endif %}
+                    {% if experience.description %}
+                    <p>{{ experience.description }}</p>
+                    {% endif %}
+                </article>
+                {% endfor %}
+            </section>
+            {% endif %}
+
+            {% set interests = personal.interests | select | list %}
+            {% if interests %}
+            <section>
+                <h2>Centres d’intérêt</h2>
+                <ul class="interest-list">
+                    {% for interest in interests %}
+                    <li>{{ interest }}</li>
+                    {% endfor %}
+                </ul>
+            </section>
+            {% endif %}
+        </main>
+    </div>
+</body>
+</html>

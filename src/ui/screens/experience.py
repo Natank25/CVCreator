@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import List
 
 from src.models.personal import Experience
@@ -11,8 +12,17 @@ from src.ui.widgets.entity_table import (
     YamlListStorage,
 )
 from src.ui.widgets.experience_form import ExperienceFormDialog
-from src.utils.dates import format_date_display, calculate_duration
+from src.utils.dates import calculate_duration, validate_date_format
 from src.cli.options import PERSONAL_FILE
+
+
+def _set_experience_date(experience: Experience, field: str, value: str) -> Experience:
+    value = value.strip()
+    if field == "end_date" and value.lower() in ("présent", "present", "—"):
+        value = ""
+    if value and not validate_date_format(value):
+        raise ValueError("Format de date invalide. Utilisez JJ-MM-AAAA ou MM-AAAA.")
+    return replace(experience, **{field: value})
 
 _experience_storage = YamlListStorage(
     yaml_file=PERSONAL_FILE,
@@ -27,19 +37,25 @@ _BaseExperienceScreen = EntityTableScreen(EntityDescriptor(
             "Poste", width=160,
             value=lambda e: e.position,
             has_value=lambda e: bool(e.position),
+            edit_value=lambda e, value: replace(e, position=value.strip()),
         ),
         ColumnDef(
             "Entreprise", width=160,
             value=lambda e: e.company,
             has_value=lambda e: bool(e.company),
+            edit_value=lambda e, value: replace(e, company=value.strip()),
         ),
         ColumnDef(
-            "Période", width=160,
-            value=lambda e: (
-                f"{format_date_display(e.start_date)} – {format_date_display(e.end_date) or 'Présent'}"
-                if e.start_date else "—"
-            ),
+            "Début", width=110,
+            value=lambda e: e.start_date or "—",
             has_value=lambda e: bool(e.start_date),
+            edit_value=lambda e, value: _set_experience_date(e, "start_date", value),
+        ),
+        ColumnDef(
+            "Fin", width=110,
+            value=lambda e: e.end_date or "Présent",
+            has_value=lambda e: bool(e.end_date),
+            edit_value=lambda e, value: _set_experience_date(e, "end_date", value),
         ),
         ColumnDef(
             "Durée", width=100,
@@ -48,8 +64,9 @@ _BaseExperienceScreen = EntityTableScreen(EntityDescriptor(
         ),
         ColumnDef(
             "Description", width=200,
-            value=lambda e: (e.description or "")[:50] + ("..." if len(e.description or "") > 50 else ""),
+            value=lambda e: e.description or "",
             has_value=lambda e: bool(e.description),
+            edit_value=lambda e, value: replace(e, description=value.strip()),
         ),
     ],
     storage=_experience_storage,

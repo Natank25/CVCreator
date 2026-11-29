@@ -9,6 +9,7 @@ from PyQt6.QtWidgets import (
     QDialogButtonBox,
     QFileDialog,
     QFrame,
+    QGridLayout,
     QHBoxLayout,
     QInputDialog,
     QLabel,
@@ -24,12 +25,14 @@ from PyQt6.QtWidgets import QSizePolicy
 
 from src.models.project import Project
 from src.models.personal import PersonalInfo
+from src.models.config import CVConfig
 from src.services.project_service import ProjectService
 from src.services.filter_service import FilterService
 from src.services.template_service import TemplateService
 from src.services.export_service import ExportService
-from src.utils.file_io import read_yaml
-from src.cli.options import PERSONAL_FILE, TEMPLATES_DIR_PATH
+from src.utils.file_io import list_yaml_files, read_yaml
+from src.cli.options import CONFIGS_DIR_PATH, PERSONAL_FILE, TEMPLATES_DIR_PATH
+from src.ui.widgets.window_sizing import set_default_window_size
 
 
 # Debounce interval (ms)
@@ -73,11 +76,14 @@ class GenerateScreen(QWidget):
         self._template_service = TemplateService(TEMPLATES_DIR_PATH)
         self._export_service = ExportService()
         self._projects: List[Project] = []
+        self._displayed_projects: List[Project] = []
         self._checkboxes: List[QCheckBox] = []
+        self._active_config: CVConfig | None = None
         self._worker: ExportWorker | None = None
         self._preview_timer: QTimer | None = None
         self._first_show = True
         self._setup_ui()
+        self._load_saved_configs()
         self.refresh()  # Loads projects and checkboxes, but preview waits for showEvent
 
     def _setup_ui(self) -> None:
@@ -137,6 +143,13 @@ class GenerateScreen(QWidget):
         options_layout.addStretch()
         left_layout.addLayout(options_layout)
 
+        saved_config_layout = QHBoxLayout()
+        saved_config_layout.addWidget(QLabel("Configuration enregistrée:"))
+        self._saved_config_combo = QComboBox()
+        self._saved_config_combo.currentIndexChanged.connect(self._on_saved_config_selected)
+        saved_config_layout.addWidget(self._saved_config_combo, 1)
+        left_layout.addLayout(saved_config_layout)
+
         # Separator
         sep = QFrame()
         sep.setFrameShape(QFrame.Shape.HLine)
@@ -149,24 +162,28 @@ class GenerateScreen(QWidget):
         proj_title.setStyleSheet("font-weight: bold; font-size: 14px; margin-bottom: 4px;")
         left_layout.addWidget(proj_title)
 
-        sel_layout = QHBoxLayout()
+        sel_layout = QGridLayout()
         sel_layout.setSpacing(8)
 
-        self._select_all_btn = QPushButton("✓  Tout sélectionner")
+        self._select_all_btn = QPushButton("Tout sélectionner")
+        self._select_all_btn.setObjectName("compact")
         self._select_all_btn.clicked.connect(self._select_all)
-        sel_layout.addWidget(self._select_all_btn)
+        sel_layout.addWidget(self._select_all_btn, 0, 0)
 
-        self._clear_all_btn = QPushButton("✗  Tout désélectionner")
+        self._clear_all_btn = QPushButton("Tout désélectionner")
+        self._clear_all_btn.setObjectName("compact")
         self._clear_all_btn.clicked.connect(self._clear_all)
-        sel_layout.addWidget(self._clear_all_btn)
+        sel_layout.addWidget(self._clear_all_btn, 0, 1)
 
-        self._filter_by_tag_btn = QPushButton("🏷️  Filtrer par étiquette")
+        self._filter_by_tag_btn = QPushButton("Filtrer par étiquette")
+        self._filter_by_tag_btn.setObjectName("compact")
         self._filter_by_tag_btn.clicked.connect(self._filter_by_tag)
-        sel_layout.addWidget(self._filter_by_tag_btn)
+        sel_layout.addWidget(self._filter_by_tag_btn, 1, 0)
 
-        self._show_all_btn = QPushButton("🔄  Tout afficher")
+        self._show_all_btn = QPushButton("Tout afficher")
+        self._show_all_btn.setObjectName("compact")
         self._show_all_btn.clicked.connect(self.refresh)
-        sel_layout.addWidget(self._show_all_btn)
+        sel_layout.addWidget(self._show_all_btn, 1, 1)
 
         left_layout.addLayout(sel_layout)
 
@@ -252,6 +269,7 @@ class GenerateScreen(QWidget):
     def showEvent(self, event) -> None:
         """Render the preview after the widget is shown and layout is settled."""
         super().showEvent(event)
+        self._load_saved_configs()
         if self._first_show:
             self._first_show = False
             # Delay to let the layout manager finish distributing space after QStackedWidget switch
@@ -289,6 +307,10 @@ class GenerateScreen(QWidget):
             return
 
         try:
+            if self._active_config is not None:
+                personal, selected = self._filter_service.apply_content_filters(
+                    personal, selected, self._active_config
+                )
             html = self._template_service.render(template_name, personal, selected)
             self._display_preview(html)
         except Exception as e:
@@ -404,6 +426,7 @@ class GenerateScreen(QWidget):
 
     def _build_project_list(self, projects: List[Project]) -> None:
         """Build the checkbox list for project selection."""
+        self._displayed_projects = list(projects)
         # Clear existing
         for i in reversed(range(self._project_layout.count())):
             widget = self._project_layout.itemAt(i).widget()
@@ -433,6 +456,29 @@ class GenerateScreen(QWidget):
         except Exception:
             self._template_combo.addItem("minimal", "minimal")
 
+    def _load_saved_configs(self) -> None:
+        """Reload saved CV configurations into the selector."""
+        selected_name = self._saved_config_combo.currentText()
+        signals_blocked = self._saved_config_combo.blockSignals(True)
+        self._saved_config_combo.clear()
+        self._saved_config_combo.addItem("Sélectionner une configuration...", None)
+
+        for config_path in sorted(list_yaml_files(CONFIGS_DIR_PATH)):
+            try:
+                config = CVConfig.from_dict(read_yaml(config_path))
+            except Exception:
+                continue
+            self._saved_config_combo.addItem(config.name, config)
+
+        selected_index = self._saved_config_combo.findText(selected_name)
+        if selected_index > 0:
+            self._saved_config_combo.setCurrentIndex(selected_index)
+        self._saved_config_combo.blockSignals(signals_blocked)
+        if selected_index > 0:
+            self._on_saved_config_selected(selected_index)
+        else:
+            self._active_config = None
+
     def _select_all(self) -> None:
         """Select all projects."""
         for cb in self._checkboxes:
@@ -445,6 +491,37 @@ class GenerateScreen(QWidget):
             cb.setChecked(False)
         self._schedule_preview_update()
 
+    def _on_saved_config_selected(self, index: int) -> None:
+        """Apply a saved configuration to the generation controls."""
+        config = self._saved_config_combo.itemData(index)
+        if not isinstance(config, CVConfig):
+            self._active_config = None
+            return
+        self._active_config = config
+
+        template_index = self._template_combo.findData(config.template)
+        if template_index < 0:
+            QMessageBox.warning(
+                self,
+                "Modèle introuvable",
+                f"Le modèle '{config.template}' de cette configuration n'est pas disponible.",
+            )
+        else:
+            self._template_combo.setCurrentIndex(template_index)
+
+        self._active_tags = list(config.filter_tags)
+        if config.filter_tags:
+            projects = self._filter_service.filter_by_tags(self._projects, config.filter_tags)
+        elif config.selected_projects:
+            projects = self._filter_service.select_by_titles(self._projects, config.selected_projects)
+        else:
+            projects = list(self._projects)
+
+        self._build_project_list(projects)
+        self._build_active_tags()
+        self._status_label.setText("")
+        self._schedule_preview_update()
+
     def _filter_by_tag(self) -> None:
         """Show a dialog with all existing tags for selection, then filter projects."""
         all_tags = sorted(set(tag for p in self._projects for tag in p.tags))
@@ -455,7 +532,6 @@ class GenerateScreen(QWidget):
         # Build dialog with checkboxes for each tag
         dialog = QDialog(self)
         dialog.setWindowTitle("Filtrer par étiquettes")
-        dialog.setMinimumWidth(350)
         layout = QVBoxLayout(dialog)
         layout.setContentsMargins(16, 16, 16, 16)
         layout.setSpacing(8)
@@ -466,7 +542,7 @@ class GenerateScreen(QWidget):
         # Scrollable tag list
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
-        scroll.setMaximumHeight(250)
+        scroll.setMaximumHeight(400)
         scroll_widget = QWidget()
         tag_layout = QVBoxLayout(scroll_widget)
         tag_layout.setContentsMargins(8, 8, 8, 8)
@@ -503,6 +579,7 @@ class GenerateScreen(QWidget):
         buttons.accepted.connect(dialog.accept)
         buttons.rejected.connect(dialog.reject)
         layout.addWidget(buttons)
+        set_default_window_size(dialog, 560, 600, 480, 440)
 
         if dialog.exec() == QDialog.DialogCode.Accepted:
             selected_tags = [tag for cb, tag in tag_checkboxes if cb.isChecked()]
@@ -575,8 +652,8 @@ class GenerateScreen(QWidget):
         """Get projects that are checked."""
         selected = []
         for i, cb in enumerate(self._checkboxes):
-            if cb.isChecked() and i < len(self._projects):
-                selected.append(self._projects[i])
+            if cb.isChecked() and i < len(self._displayed_projects):
+                selected.append(self._displayed_projects[i])
         return selected
 
     def _load_personal(self) -> PersonalInfo | None:
@@ -603,6 +680,11 @@ class GenerateScreen(QWidget):
 
         template_name = self._template_combo.currentData()
         fmt = self._format_combo.currentData()
+
+        if self._active_config is not None:
+            personal, selected = self._filter_service.apply_content_filters(
+                personal, selected, self._active_config
+            )
 
         # Ask for output path
         filter_text = "PDF (*.pdf)" if fmt == "pdf" else "Markdown (*.md)"

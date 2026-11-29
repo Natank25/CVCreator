@@ -1,20 +1,42 @@
-name: Your Name
+name: Natan Pereira
 contact:
-  email: your.email@example.com
-  phone: +1 234 567 890
-  linkedin: https://linkedin.com/in/yourprofile
-  github: https://github.com/yourusername
-summary: A brief professional summary about yourself.
+  email: natan.pereira@epitech.eu
+  phone: 07 85 02 41 11
+  address: 91800 Brunoy, Essonne
+  linkedin: linkedin.com/in/pereira-natan
+  github: github.com/Natank25
+summary: Étudiant en 3ᵉ année à EPITECH Paris dans le Programme Grande École, je suis
+  passionné par le développement graphique et bas niveau, ainsi que l'embarqué.
 skills:
-- Python
-- JavaScript
-- Docker
+  Langages:
+  - C - 25 projets
+  - C++ - 10 projets
+  - Python - 15 projets
+  - Rust - 5 projets
+  - Java - 5 projets
+  - C# - 5 projets
+  Outils et Frameworks:
+  - Unity / Unreal Engine / Godot
+  - React / Next.js / Vue.js
+  - Raylib / SFML
+  - Shell / SSH / Git
+  - Github / Trello / Notion
+  - Environnement Windows / Linux
+languages:
+  - Français - Langue Maternelle
+  - Anglais - B2/C1
+  - Allemand - A2
+interests:
+  - Impression / Modélisation 3D
+  - Jeux vidéo type bac à sable (Minecraft, Satisfactory, ...)
+  - Gymnastique, Badminton, Vélo
+  - Mythologie Grecque
 education:
-- institution: EPITECH Paris
-  degree: RNCP Niveau 7
-  start_date: 2024
-  end_date: 2029
-  description: Diplôme visé par le Ministère de lʼEnseignement supérieur et de la
-    Recherche. Méthodologie par projet, enseignement par les pairs, immersion intensive
-    en développement informatique.
+  - institution: EPITECH Paris
+    degree: RNCP Niveau 7
+    start_date: '2024'
+    end_date: '2029'
+    description: Diplôme visé par le Ministère de lʼEnseignement supérieur et de la
+      Recherche. Méthodologie par projet, enseignement par les pairs, immersion intensive
+      en développement informatique.
 experience: []

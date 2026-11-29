@@ -82,6 +82,11 @@ QPushButton {
     min-height: 28px;
 }
 
+QPushButton#compact {
+    padding: 6px 6px;
+    font-size: 12px;
+}
+
 QPushButton:hover {
     background-color: #45475a;
     border-color: #585b70;

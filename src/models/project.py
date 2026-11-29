@@ -16,6 +16,7 @@ class Project:
     end_date: Optional[str] = None
     links: Dict[str, str] = field(default_factory=dict)
     project_type: str = ""  # e.g. "personal", "academic"
+    member_count: Optional[int] = None
 
     def to_dict(self) -> Dict[str, object]:
         """Convert the project to a dictionary for serialization."""
@@ -32,6 +33,8 @@ class Project:
             result["links"] = self.links
         if self.project_type:
             result["project_type"] = self.project_type
+        if self.member_count is not None:
+            result["member_count"] = self.member_count
         return result
 
     @classmethod
@@ -46,6 +49,7 @@ class Project:
             end_date=str(data["end_date"]) if data.get("end_date") else None,
             links=_to_str_dict(data.get("links", {})),
             project_type=str(data.get("project_type", "")),
+            member_count=_to_optional_int(data.get("member_count")),
         )
 
 
@@ -63,3 +67,12 @@ def _to_str_dict(value: object) -> Dict[str, str]:
     if isinstance(value, dict):
         return {str(k): str(v) for k, v in value.items()}
     return {}
+
+
+def _to_optional_int(value: object) -> Optional[int]:
+    """Convert an optional YAML integer to an optional integer."""
+    if value is None or value == "":
+        return None
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ValueError("Project member_count must be an integer")
+    return value

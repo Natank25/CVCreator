@@ -71,6 +71,13 @@
             border-radius: 3px;
             font-size: 0.8em;
         }
+        .sidebar .skills-subsection {
+            margin-bottom: 12px;
+        }
+        .sidebar .skills-subsection h3 {
+            font-size: 0.85em;
+            margin-bottom: 5px;
+        }
         .sidebar .edu-entry {
             margin-bottom: 12px;
         }
@@ -186,9 +193,38 @@
             {% if personal.skills %}
             <section>
                 <h2>Compétences</h2>
+                {% for subsection, skills in personal.skills.items() %}
+                {% if skills %}
+                <div class="skills-subsection">
+                    <h3>{{ subsection }}</h3>
+                    <div class="skills-list">
+                        {% for skill in skills %}
+                        <span class="skill">{{ skill }}</span>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endif %}
+                {% endfor %}
+            </section>
+            {% endif %}
+
+            {% if personal.languages %}
+            <section>
+                <h2>Langues</h2>
                 <div class="skills-list">
-                    {% for skill in personal.skills %}
-                    <span class="skill">{{ skill }}</span>
+                    {% for language in personal.languages %}
+                    <span class="skill">{{ language }}</span>
+                    {% endfor %}
+                </div>
+            </section>
+            {% endif %}
+
+            {% if personal.interests %}
+            <section>
+                <h2>Centres d’intérêt</h2>
+                <div class="skills-list">
+                    {% for interest in personal.interests %}
+                    <span class="skill">{{ interest }}</span>
                     {% endfor %}
                 </div>
             </section>
@@ -231,6 +267,9 @@
                         {% if project.end_date %}{{ project.end_date | format_date }}{% elif project.start_date %} – Présent{% endif %}
                         {% if project.start_date %} ({{ project.start_date | duration(project.end_date) }}){% endif %}
                     </div>
+                    {% if project.member_count %}
+                    <div class="dates">{{ project.member_count }} membre{% if project.member_count != 1 %}s{% endif %}</div>
+                    {% endif %}
                     <p>{{ project.description }}</p>
                     {% if project.technologies %}
                     <div class="technologies">

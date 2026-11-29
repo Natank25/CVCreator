@@ -1,0 +1,30 @@
+name: Previous CV
+template: editorial
+filter_tags: []
+selected_projects:
+- AREA
+- R-Type
+- Raytracer
+- Zappy
+selected_skill_groups:
+- Langages
+- Outils et Frameworks
+selected_skills: []
+selected_technologies:
+- C
+- C++
+- C++20
+- C++23
+- ECS
+- Lua
+- Multithreading
+- Python
+- UDP
+project_descriptions:
+  R-Type: 'Remake multijoueur de R-Type sur un moteur de jeu modulaire maison : serveur
+    autoritaire, architecture ECS, scripts Lua et modules dynamiques.'
+  Raytracer: Raytracer 3D qui génère de manière réaliste des scènes 3D, avec réflexions,
+    réfractions et rendu optimisé.
+  Zappy: Simulation réseau multijoueur d'une planète où des équipes d'IA cherchent
+    à atteindre le niveau 8, composée d'un serveur, de clients IA et d'une interface
+    graphique.

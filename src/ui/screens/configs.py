@@ -1,28 +1,38 @@
 from __future__ import annotations
 
 import os
+from dataclasses import replace
 from typing import List, Optional
 
 from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QColor
 from PyQt6.QtWidgets import (
+    QComboBox,
     QDialog,
     QDialogButtonBox,
     QFormLayout,
     QHBoxLayout,
-    QInputDialog,
     QLabel,
     QLineEdit,
+    QListWidget,
+    QListWidgetItem,
     QMessageBox,
+    QPlainTextEdit,
     QPushButton,
     QScrollArea,
     QTableWidget,
     QTableWidgetItem,
+    QTabWidget,
+    QTreeWidget,
+    QTreeWidgetItem,
     QVBoxLayout,
     QWidget,
 )
 
 from src.models.config import CVConfig
+from src.models.personal import PersonalInfo
+from src.models.project import Project
+from src.services.template_service import TemplateService
 from src.ui.widgets.entity_table import (
     ColumnDef,
     DialogConfig,
@@ -30,7 +40,9 @@ from src.ui.widgets.entity_table import (
     EntityTableScreen,
     YamlDirStorage,
 )
-from src.cli.options import CONFIGS_DIR_PATH
+from src.ui.widgets.window_sizing import set_default_window_size
+from src.cli.options import CONFIGS_DIR_PATH, PERSONAL_FILE, PROJECTS_FILE, TEMPLATES_DIR_PATH
+from src.utils.file_io import read_yaml, write_yaml
 
 
 class ConfigEditDialog(QDialog):
@@ -40,13 +52,291 @@ class ConfigEditDialog(QDialog):
         super().__init__(parent)
         self._config = config
         self._result: Optional[CVConfig] = None
+        (
+            self._skills_by_group,
+            self._projects,
+            self._templates,
+        ) = self._load_selection_options()
+        self._project_description_overrides = dict(config.project_descriptions)
+        self._project_original_descriptions = {
+            project.title: project.description for project in self._projects
+        }
+        self._editing_project_title: Optional[str] = None
+        self._skill_tree_group_items: dict[str, QTreeWidgetItem] = {}
+        self._skill_tree_skill_items: dict[str, List[QTreeWidgetItem]] = {}
+        self._technology_tree_project_items: dict[str, QTreeWidgetItem] = {}
+        self._technology_tree_technology_items: dict[str, List[QTreeWidgetItem]] = {}
         self._setup_ui()
         self._fill_form()
 
+    @staticmethod
+    def _load_selection_options() -> tuple[
+        dict[str, List[str]], List[Project], List[str]
+    ]:
+        """Load available skills, projects, and templates for config selections."""
+        try:
+            personal = PersonalInfo.from_dict(read_yaml(PERSONAL_FILE))
+            skills_by_group = {
+                group: sorted(set(skills)) for group, skills in personal.skills.items()
+            }
+        except Exception:
+            skills_by_group = {}
+
+        try:
+            project_data = read_yaml(PROJECTS_FILE)
+            projects = [Project.from_dict(item) for item in project_data.get("projects", [])]
+        except Exception:
+            projects = []
+
+        templates = TemplateService(TEMPLATES_DIR_PATH).list_templates()
+        return skills_by_group, projects, templates
+
+    @staticmethod
+    def _build_checklist(options: List[str], selected: List[str]) -> QListWidget:
+        """Create a checklist with saved values retained if source data changed."""
+        checklist = QListWidget()
+        for value in sorted(set(options) | set(selected)):
+            item = QListWidgetItem(value)
+            item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+            item.setCheckState(
+                Qt.CheckState.Checked if value in selected else Qt.CheckState.Unchecked
+            )
+            checklist.addItem(item)
+        return checklist
+
+    @staticmethod
+    def _checked_values(checklist: QListWidget) -> List[str]:
+        return [
+            checklist.item(index).text()
+            for index in range(checklist.count())
+            if checklist.item(index).checkState() == Qt.CheckState.Checked
+        ]
+
+    def _build_skill_tree(self) -> QTreeWidget:
+        """Build a tree of skill groups and their independently selectable skills."""
+        tree = QTreeWidget()
+        tree.setHeaderHidden(True)
+        tree.setToolTip(
+            "Les groupes et les compétences se sélectionnent indépendamment."
+        )
+
+        selected_groups = set(self._config.selected_skill_groups)
+        selected_skills = set(self._config.selected_skills)
+        groups = sorted(set(self._skills_by_group) | selected_groups)
+        available_skills = {skill for skills in self._skills_by_group.values() for skill in skills}
+
+        for group in groups:
+            group_item = QTreeWidgetItem([group])
+            group_item.setFlags(group_item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+            group_item.setCheckState(
+                0,
+                Qt.CheckState.Checked if group in selected_groups else Qt.CheckState.Unchecked,
+            )
+            tree.addTopLevelItem(group_item)
+            self._skill_tree_group_items[group] = group_item
+
+            for skill in self._skills_by_group.get(group, []):
+                skill_item = QTreeWidgetItem([skill])
+                skill_item.setFlags(skill_item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+                skill_item.setCheckState(
+                    0,
+                    Qt.CheckState.Checked if skill in selected_skills else Qt.CheckState.Unchecked,
+                )
+                group_item.addChild(skill_item)
+                self._skill_tree_skill_items.setdefault(skill, []).append(skill_item)
+
+        # Keep saved skills visible when they no longer exist in the source data.
+        missing_skills = sorted(selected_skills - available_skills)
+        if missing_skills:
+            missing_group = QTreeWidgetItem(["Compétences enregistrées non classées"])
+            tree.addTopLevelItem(missing_group)
+            for skill in missing_skills:
+                skill_item = QTreeWidgetItem([skill])
+                skill_item.setFlags(skill_item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+                skill_item.setCheckState(0, Qt.CheckState.Checked)
+                missing_group.addChild(skill_item)
+                self._skill_tree_skill_items.setdefault(skill, []).append(skill_item)
+
+        tree.expandAll()
+        tree.itemChanged.connect(self._sync_skill_tree_duplicates)
+        return tree
+
+    def _sync_skill_tree_duplicates(self, item: QTreeWidgetItem, column: int) -> None:
+        """Keep the checkbox state of duplicate skill names consistent across groups."""
+        skill = item.text(0)
+        items = self._skill_tree_skill_items.get(skill, [])
+        if column != 0 or len(items) < 2 or item not in items:
+            return
+
+        state = item.checkState(0)
+        self._skills_tree.blockSignals(True)
+        for duplicate in items:
+            duplicate.setCheckState(0, state)
+        self._skills_tree.blockSignals(False)
+
+    def _checked_skill_groups(self) -> List[str]:
+        return [
+            group
+            for group, item in self._skill_tree_group_items.items()
+            if item.checkState(0) == Qt.CheckState.Checked
+        ]
+
+    def _checked_skills(self) -> List[str]:
+        return sorted(
+            skill
+            for skill, items in self._skill_tree_skill_items.items()
+            if items and items[0].checkState(0) == Qt.CheckState.Checked
+        )
+
+    def _build_technology_tree(self) -> QTreeWidget:
+        """Build a collapsible project tree with independently selectable technologies."""
+        tree = QTreeWidget()
+        tree.setHeaderHidden(True)
+        tree.setToolTip("Dépliez un projet pour sélectionner ses technologies.")
+
+        selected_technologies = set(self._config.selected_technologies)
+        available_technologies = {
+            technology for project in self._projects for technology in project.technologies
+        }
+
+        for project in self._projects:
+            project_item = QTreeWidgetItem([project.title])
+            project_item.setFlags(
+                project_item.flags() & ~Qt.ItemFlag.ItemIsUserCheckable
+            )
+            tree.addTopLevelItem(project_item)
+            self._technology_tree_project_items[project.title] = project_item
+
+            for technology in project.technologies:
+                technology_item = QTreeWidgetItem([technology])
+                technology_item.setFlags(
+                    technology_item.flags() | Qt.ItemFlag.ItemIsUserCheckable
+                )
+                technology_item.setCheckState(
+                    0,
+                    Qt.CheckState.Checked
+                    if technology in selected_technologies
+                    else Qt.CheckState.Unchecked,
+                )
+                project_item.addChild(technology_item)
+                self._technology_tree_technology_items.setdefault(technology, []).append(
+                    technology_item
+                )
+
+        missing_technologies = sorted(selected_technologies - available_technologies)
+        if missing_technologies:
+            missing_project = QTreeWidgetItem(["Technologies enregistrées non associées"])
+            missing_project.setFlags(
+                missing_project.flags() & ~Qt.ItemFlag.ItemIsUserCheckable
+            )
+            tree.addTopLevelItem(missing_project)
+            for technology in missing_technologies:
+                technology_item = QTreeWidgetItem([technology])
+                technology_item.setFlags(
+                    technology_item.flags() | Qt.ItemFlag.ItemIsUserCheckable
+                )
+                technology_item.setCheckState(0, Qt.CheckState.Checked)
+                missing_project.addChild(technology_item)
+                self._technology_tree_technology_items.setdefault(technology, []).append(
+                    technology_item
+                )
+
+        tree.expandAll()
+        tree.itemChanged.connect(self._sync_technology_tree_duplicates)
+        return tree
+
+    def _sync_technology_tree_duplicates(
+        self, item: QTreeWidgetItem, column: int
+    ) -> None:
+        """Keep duplicate technology names selected consistently across projects."""
+        technology = item.text(0)
+        items = self._technology_tree_technology_items.get(technology, [])
+        if column != 0 or len(items) < 2 or item not in items:
+            return
+
+        state = item.checkState(0)
+        self._technologies_tree.blockSignals(True)
+        for duplicate in items:
+            duplicate.setCheckState(0, state)
+        self._technologies_tree.blockSignals(False)
+
+    def _checked_technologies(self) -> List[str]:
+        return sorted(
+            technology
+            for technology, items in self._technology_tree_technology_items.items()
+            if items and items[0].checkState(0) == Qt.CheckState.Checked
+        )
+
+    def _build_project_descriptions(self) -> QWidget:
+        """Build controls for config-specific project description overrides."""
+        widget = QWidget()
+        layout = QVBoxLayout(widget)
+        layout.setContentsMargins(8, 8, 8, 8)
+
+        layout.addWidget(
+            QLabel("Ces descriptions s'appliquent uniquement à cette configuration.")
+        )
+        self._description_project_combo = QComboBox()
+        project_titles = set(self._project_original_descriptions)
+        project_titles.update(self._project_description_overrides)
+        for title in sorted(project_titles):
+            self._description_project_combo.addItem(title, title)
+        layout.addWidget(self._description_project_combo)
+
+        self._description_input = QPlainTextEdit()
+        self._description_input.setPlaceholderText("Description du projet")
+        layout.addWidget(self._description_input, 1)
+
+        self._description_project_combo.currentIndexChanged.connect(
+            self._on_description_project_selected
+        )
+        self._load_description_for_selected_project()
+        return widget
+
+    def _save_current_project_description(self) -> None:
+        """Keep the current editor value when switching projects or saving."""
+        title = self._editing_project_title
+        if title is None:
+            return
+
+        description = self._description_input.toPlainText()
+        original = self._project_original_descriptions.get(title)
+        if original is not None:
+            if description == original:
+                self._project_description_overrides.pop(title, None)
+            else:
+                self._project_description_overrides[title] = description
+        elif title in self._project_description_overrides:
+            if description != self._project_description_overrides[title]:
+                self._project_description_overrides[title] = description
+        else:
+            self._project_description_overrides[title] = description
+
+    def _on_description_project_selected(self, _index: int) -> None:
+        self._save_current_project_description()
+        self._load_description_for_selected_project()
+
+    def _load_description_for_selected_project(self) -> None:
+        """Load the selected project's override or its source description."""
+        title = self._description_project_combo.currentData()
+        self._editing_project_title = title
+        if title is None:
+            self._description_input.clear()
+            self._description_input.setEnabled(False)
+            return
+
+        self._description_input.setEnabled(True)
+        description = self._project_description_overrides.get(
+            title,
+            self._project_original_descriptions.get(title, ""),
+        )
+        self._description_input.setPlainText(description)
+
     def _setup_ui(self) -> None:
         """Set up the dialog UI."""
-        self.setWindowTitle(f"Modifier: {self._config.name}")
-        self.setMinimumSize(480, 400)
+        self.setWindowTitle(
+            f"Modifier: {self._config.name}" if self._config.name else "Nouvelle configuration"
+        )
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(20, 20, 20, 20)
@@ -64,19 +354,41 @@ class ConfigEditDialog(QDialog):
         form_layout.addRow("Nom *:", self._name_input)
 
         # Template
-        self._template_input = QLineEdit()
-        self._template_input.setPlaceholderText("minimal / detailed")
+        self._template_input = QComboBox()
+        self._template_input.setPlaceholderText("Aucun modèle HTML disponible")
+        for template in self._templates:
+            self._template_input.addItem(template, template)
+        if self._config.name and self._config.template not in self._templates:
+            self._template_input.addItem(
+                f"{self._config.template} (indisponible)", self._config.template
+            )
         form_layout.addRow("Modèle:", self._template_input)
 
-        # Tags
-        self._tags_input = QLineEdit()
-        self._tags_input.setPlaceholderText("Étiquettes (séparées par des virgules)")
-        form_layout.addRow("Étiquettes:", self._tags_input)
-
-        # Projects
-        self._projects_input = QLineEdit()
-        self._projects_input.setPlaceholderText("Projets (séparés par des virgules)")
-        form_layout.addRow("Projets:", self._projects_input)
+        selections = QTabWidget()
+        project_titles = [project.title for project in self._projects]
+        self._projects_input = self._build_checklist(
+            project_titles, self._config.selected_projects
+        )
+        project_tags = sorted(
+            {
+                tag.strip().lower()
+                for project in self._projects
+                for tag in project.tags
+                if tag.strip()
+            }
+        )
+        self._tags_input = self._build_checklist(
+            project_tags, [tag.lower() for tag in self._config.filter_tags]
+        )
+        self._skills_tree = self._build_skill_tree()
+        self._technologies_tree = self._build_technology_tree()
+        self._project_descriptions = self._build_project_descriptions()
+        selections.addTab(self._projects_input, "Projets")
+        selections.addTab(self._tags_input, "Étiquettes")
+        selections.addTab(self._skills_tree, "Compétences")
+        selections.addTab(self._technologies_tree, "Technologies projet")
+        selections.addTab(self._project_descriptions, "Descriptions")
+        form_layout.addRow("Sélections:", selections)
 
         # Date range
         date_layout = QHBoxLayout()
@@ -101,13 +413,14 @@ class ConfigEditDialog(QDialog):
         buttons.accepted.connect(self._on_accept)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
+        set_default_window_size(self, 820, 780, 680, 650)
 
     def _fill_form(self) -> None:
         """Fill form fields with existing config data."""
         self._name_input.setText(self._config.name)
-        self._template_input.setText(self._config.template)
-        self._tags_input.setText(", ".join(self._config.filter_tags))
-        self._projects_input.setText(", ".join(self._config.selected_projects))
+        template_index = self._template_input.findData(self._config.template)
+        if template_index >= 0:
+            self._template_input.setCurrentIndex(template_index)
         if self._config.date_range:
             self._date_start_input.setText(self._config.date_range.get("start", ""))
             self._date_end_input.setText(self._config.date_range.get("end", ""))
@@ -119,12 +432,14 @@ class ConfigEditDialog(QDialog):
             QMessageBox.warning(self, "Erreur", "Le nom est obligatoire.")
             return
 
-        template = self._template_input.text().strip() or "minimal"
-        tags_text = self._tags_input.text().strip()
-        projects_text = self._projects_input.text().strip()
+        template = self._template_input.currentData()
+        if not template:
+            QMessageBox.warning(self, "Erreur", "Aucun modèle HTML disponible.")
+            return
 
-        filter_tags = [t.strip().lower() for t in tags_text.split(",") if t.strip()] if tags_text else []
-        selected_projects = [p.strip() for p in projects_text.split(",") if p.strip()] if projects_text else []
+        filter_tags = [tag.lower() for tag in self._checked_values(self._tags_input)]
+        selected_projects = self._checked_values(self._projects_input)
+        self._save_current_project_description()
 
         start_date = self._date_start_input.text().strip()
         end_date = self._date_end_input.text().strip()
@@ -142,7 +457,11 @@ class ConfigEditDialog(QDialog):
             template=template,
             filter_tags=filter_tags,
             selected_projects=selected_projects,
+            selected_skill_groups=self._checked_skill_groups(),
+            selected_skills=self._checked_skills(),
+            selected_technologies=self._checked_technologies(),
             date_range=date_range,
+            project_descriptions=dict(self._project_description_overrides),
         )
         self.accept()
 
@@ -157,6 +476,25 @@ _configs_storage = YamlDirStorage(
     from_dict=CVConfig.from_dict,
 )
 
+
+def _set_config_name(config: CVConfig, value: str) -> CVConfig:
+    value = value.strip()
+    if not value:
+        raise ValueError("Le nom de la configuration ne peut pas être vide.")
+    return replace(config, name=value)
+
+
+def _set_config_template(config: CVConfig, value: str) -> CVConfig:
+    template = value.strip()
+    if not template or not os.path.isfile(os.path.join(TEMPLATES_DIR_PATH, f"{template}.html")):
+        raise ValueError("Choisissez un modèle HTML existant.")
+    return replace(config, template=template)
+
+
+def _set_config_list(config: CVConfig, field: str, value: str) -> CVConfig:
+    values = [] if value.strip() in ("", "—") else [item.strip() for item in value.split(",") if item.strip()]
+    return replace(config, **{field: values})
+
 _BaseConfigsScreen = EntityTableScreen(EntityDescriptor(
     title="Configurations Sauvegardées",
     columns=[
@@ -164,21 +502,25 @@ _BaseConfigsScreen = EntityTableScreen(EntityDescriptor(
             "Nom", width=160, color="#cdd6f4",
             value=lambda e: e.name,
             has_value=lambda e: bool(e.name),
+            edit_value=_set_config_name,
         ),
         ColumnDef(
             "Modèle", width=100, color="#89b4fa",
             value=lambda e: e.template,
             has_value=lambda e: bool(e.template),
+            edit_value=_set_config_template,
         ),
         ColumnDef(
             "Étiquettes", width=180, color="#a6e3a1",
             value=lambda e: ", ".join(e.filter_tags) if e.filter_tags else "—",
             has_value=lambda e: bool(e.filter_tags),
+            edit_value=lambda e, value: _set_config_list(e, "filter_tags", value),
         ),
         ColumnDef(
             "Projets", width=220, color="#f9e2af",
             value=lambda e: ", ".join(e.selected_projects) if e.selected_projects else "—",
             has_value=lambda e: bool(e.selected_projects),
+            edit_value=lambda e, value: _set_config_list(e, "selected_projects", value),
         ),
         ColumnDef(
             "Période", width=160, color="#cba6f7",
@@ -222,8 +564,9 @@ class ConfigsScreen(_BaseConfigsScreen):
         self._add_btn.clicked.connect(self._on_create)
         toolbar.addWidget(self._add_btn)
 
-        self._edit_btn = QPushButton("✏️  Modifier")
+        self._edit_btn = QPushButton("⚙️  Sélections avancées")
         self._edit_btn.setObjectName("secondary")
+        self._edit_btn.setToolTip("Modifier les groupes de compétences, compétences et technologies sélectionnés.")
         self._edit_btn.clicked.connect(self._on_edit)
         toolbar.addWidget(self._edit_btn)
 
@@ -246,7 +589,7 @@ class ConfigsScreen(_BaseConfigsScreen):
             self._table.setObjectName(desc.table_object_name)
         self._table.setColumnCount(len(columns))
         self._table.setHorizontalHeaderLabels([col.header for col in columns])
-        self._table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self._configure_inline_editing()
         self._table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         self._table.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
         self._table.setAlternatingRowColors(True)
@@ -280,10 +623,12 @@ class ConfigsScreen(_BaseConfigsScreen):
         """Override to update status bar when empty."""
         assert self._table is not None
         columns = self._descriptor.columns
+        self._table.blockSignals(True)
         self._table.setRowCount(len(self._items))
 
         if not self._items:
             self._status_label.setText("Aucune configuration sauvegardée.")
+            self._table.blockSignals(False)
             self._update_action_buttons()
             return
 
@@ -300,6 +645,8 @@ class ConfigsScreen(_BaseConfigsScreen):
 
                 item = QTableWidgetItem(value)
                 item.setFlags(Qt.ItemFlag.ItemIsSelectable | Qt.ItemFlag.ItemIsEnabled)
+                if col_def.edit_value is not None:
+                    item.setFlags(item.flags() | Qt.ItemFlag.ItemIsEditable)
                 if has_val and col_def.color:
                     item.setForeground(QColor(col_def.color))
                 elif not has_val and col_def.empty_color:
@@ -309,38 +656,19 @@ class ConfigsScreen(_BaseConfigsScreen):
         for col_idx, col_def in enumerate(columns):
             self._table.setColumnWidth(col_idx, col_def.width)
 
-        self._update_action_buttons()
+        self._table.blockSignals(False)
+        self._on_selection_changed_compat()
 
     def _on_create(self) -> None:
-        """Create a new config via input dialogs."""
-        name, ok = QInputDialog.getText(self, "Nouvelle configuration", "Nom de la configuration:")
-        if not ok or not name.strip():
+        """Create a new config with the same full editor used for updates."""
+        dialog = ConfigEditDialog(CVConfig(name=""), self)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
             return
-
-        template, ok = QInputDialog.getText(self, "Modèle", "Modèle de CV (minimal/detailed):", text="minimal")
-        if not ok:
+        config = dialog.get_config()
+        if config is None:
             return
-
-        tags, ok = QInputDialog.getText(self, "Étiquettes", "Étiquettes (séparées par des virgules):")
-        if not ok:
-            return
-
-        projects, ok = QInputDialog.getText(self, "Projets", "Projets sélectionnés (séparés par des virgules):")
-        if not ok:
-            return
-
-        filter_tags = [t.strip().lower() for t in tags.split(",") if t.strip()] if tags.strip() else []
-        selected_projects = [p.strip() for p in projects.split(",") if p.strip()] if projects.strip() else []
-
-        config = CVConfig(
-            name=name.strip(),
-            template=template.strip() or "minimal",
-            filter_tags=filter_tags,
-            selected_projects=selected_projects,
-        )
 
         filepath = os.path.join(CONFIGS_DIR_PATH, f"{config.name}.yaml")
-        from src.utils.file_io import write_yaml
         write_yaml(filepath, config.to_dict())
         QMessageBox.information(self, "Succès", f"Configuration '{config.name}' créée.")
         self.refresh()
@@ -369,7 +697,6 @@ class ConfigsScreen(_BaseConfigsScreen):
 
             # Write the updated config
             new_filepath = os.path.join(CONFIGS_DIR_PATH, f"{edited.name}.yaml")
-            from src.utils.file_io import write_yaml
             write_yaml(new_filepath, edited.to_dict())
             QMessageBox.information(self, "Succès", f"Configuration '{edited.name}' mise à jour.")
             self.refresh()

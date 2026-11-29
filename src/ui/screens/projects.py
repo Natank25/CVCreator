@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any, Dict, List, Optional
 
 from PyQt6.QtWidgets import QDialog, QMessageBox
@@ -14,11 +15,72 @@ from src.ui.widgets.entity_table import (
     ServiceStorage,
 )
 from src.ui.widgets.project_form import ProjectFormDialog
-from src.utils.dates import format_date_display, calculate_duration
+from src.utils.dates import calculate_duration, validate_date_format
 
 
 def _make_project_descriptor(service: ProjectService) -> EntityDescriptor:
     """Build the entity descriptor for the Projects screen."""
+
+    def _edit_project(old_project: Project, new_project: Project) -> None:
+        service.edit_project(
+            old_project.title,
+            description=new_project.description,
+            technologies=new_project.technologies,
+            links=new_project.links,
+            project_type=new_project.project_type,
+            member_count=new_project.member_count,
+            tags=new_project.tags,
+            start_date=new_project.start_date,
+            end_date=new_project.end_date,
+        )
+
+    def _set_project_type(project: Project, value: str) -> Project:
+        project_types = {
+            "personnel": "personal",
+            "personal": "personal",
+            "académique": "academic",
+            "academique": "academic",
+            "academic": "academic",
+        }
+        normalized = value.strip().lower()
+        if normalized in ("", "—"):
+            project_type = ""
+        elif normalized in project_types:
+            project_type = project_types[normalized]
+        else:
+            raise ValueError("Choisissez Personnel ou Académique pour le type du projet.")
+        return replace(project, project_type=project_type)
+
+    def _set_member_count(project: Project, value: str) -> Project:
+        value = value.strip()
+        if value in ("", "—"):
+            return replace(project, member_count=None)
+        try:
+            member_count = int(value)
+        except ValueError as error:
+            raise ValueError("Le nombre de membres doit être un entier positif.") from error
+        if member_count < 1:
+            raise ValueError("Le nombre de membres doit être un entier positif.")
+        return replace(project, member_count=member_count)
+
+    def _set_project_date(project: Project, field: str, value: str) -> Project:
+        value = value.strip()
+        if field == "end_date" and value.lower() in ("présent", "present", "—"):
+            value = ""
+        if value and not validate_date_format(value):
+            raise ValueError("Format de date invalide. Utilisez JJ-MM-AAAA ou MM-AAAA.")
+        if field == "end_date":
+            return replace(project, end_date=value or None)
+        return replace(project, start_date=value)
+
+    def _set_project_link(project: Project, key: str, value: str) -> Project:
+        links = dict(project.links)
+        value = value.strip()
+        if value:
+            links[key] = value
+        else:
+            links.pop(key, None)
+        return replace(project, links=links)
 
     def _dialog_kwargs(screen: EntityTableScreenBase, entity: Optional[Any]) -> Dict[str, Any]:
         # Collect all tags from current items for autocomplete
@@ -36,22 +98,68 @@ def _make_project_descriptor(service: ProjectService) -> EntityDescriptor:
                 has_value=lambda e: bool(e.title),
             ),
             ColumnDef(
+                "Description", width=260,
+                value=lambda e: e.description,
+                has_value=lambda e: bool(e.description),
+                edit_value=lambda e, value: replace(e, description=value.strip()),
+            ),
+            ColumnDef(
+                "Technologies", width=180,
+                value=lambda e: ", ".join(e.technologies) if e.technologies else "—",
+                has_value=lambda e: bool(e.technologies),
+                edit_value=lambda e, value: replace(
+                    e,
+                    technologies=[]
+                    if value.strip() in ("", "—")
+                    else [item.strip() for item in value.split(",") if item.strip()],
+                ),
+            ),
+            ColumnDef(
                 "Type", width=100,
-                value=lambda e: {"academic": "Académique", "personal": "Personnel"}.get(e.project_type, ""),
+                value=lambda e: {"academic": "Académique", "personal": "Personnel"}.get(e.project_type, "—"),
                 has_value=lambda e: bool(e.project_type),
+                edit_value=_set_project_type,
+            ),
+            ColumnDef(
+                "Membres", width=90,
+                value=lambda e: str(e.member_count) if e.member_count is not None else "—",
+                has_value=lambda e: e.member_count is not None,
+                edit_value=_set_member_count,
             ),
             ColumnDef(
                 "Étiquettes", width=180,
                 value=lambda e: ", ".join(e.tags) if e.tags else "—",
                 has_value=lambda e: bool(e.tags),
+                edit_value=lambda e, value: replace(
+                    e,
+                    tags=[]
+                    if value.strip() in ("", "—")
+                    else [tag.strip() for tag in value.split(",") if tag.strip()],
+                ),
             ),
             ColumnDef(
-                "Période", width=160,
-                value=lambda e: (
-                    f"{format_date_display(e.start_date)} – {format_date_display(e.end_date) or 'Présent'}"
-                    if e.start_date else "—"
-                ),
+                "Début", width=110,
+                value=lambda e: e.start_date or "—",
                 has_value=lambda e: bool(e.start_date),
+                edit_value=lambda e, value: _set_project_date(e, "start_date", value),
+            ),
+            ColumnDef(
+                "Fin", width=110,
+                value=lambda e: e.end_date or "Présent",
+                has_value=lambda e: bool(e.end_date),
+                edit_value=lambda e, value: _set_project_date(e, "end_date", value),
+            ),
+            ColumnDef(
+                "GitHub", width=180,
+                value=lambda e: e.links.get("github", "—"),
+                has_value=lambda e: bool(e.links.get("github")),
+                edit_value=lambda e, value: _set_project_link(e, "github", value),
+            ),
+            ColumnDef(
+                "Démo", width=180,
+                value=lambda e: e.links.get("demo", "—"),
+                has_value=lambda e: bool(e.links.get("demo")),
+                edit_value=lambda e, value: _set_project_link(e, "demo", value),
             ),
             ColumnDef(
                 "Durée", width=100,
@@ -62,7 +170,7 @@ def _make_project_descriptor(service: ProjectService) -> EntityDescriptor:
         storage=ServiceStorage(
             list_fn=service.list_projects,
             add_fn=lambda item: None,  # overridden by _on_add
-            edit_fn=lambda old, new: None,  # overridden by _on_edit
+            edit_fn=_edit_project,
             delete_fn=lambda item: None,  # overridden by _on_delete
         ),
         dialog=DialogConfig(
@@ -134,6 +242,7 @@ class ProjectsScreen(EntityTableScreenBase):
                         end_date=new_project.end_date,
                         links=new_project.links,
                         project_type=new_project.project_type,
+                        member_count=new_project.member_count,
                     )
                     self.refresh()
                 except ValueError as e:

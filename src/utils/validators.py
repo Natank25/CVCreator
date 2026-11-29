@@ -59,6 +59,15 @@ def validate_project_description(description: str) -> Optional[str]:
     return validate_non_empty(description, "Project description")
 
 
+def validate_member_count(member_count: object) -> Optional[str]:
+    """Validate an optional positive project member count."""
+    if member_count is None:
+        return None
+    if isinstance(member_count, bool) or not isinstance(member_count, int) or member_count < 1:
+        return "Member count must be a positive integer"
+    return None
+
+
 def validate_tags(tags: List[str]) -> List[str]:
     """Clean and validate a list of tags.
 
