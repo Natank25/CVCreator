@@ -4,7 +4,7 @@ from abc import abstractmethod
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, List, Optional, Tuple, Type
 
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import QEvent, Qt
 from PyQt6.QtGui import QColor
 from PyQt6.QtWidgets import (
     QDialog,
@@ -48,6 +48,52 @@ class _CellBoundedEditorDelegate(QStyledItemDelegate):
     def updateEditorGeometry(self, editor, option, index) -> None:
         editor.setMaximumWidth(option.rect.width())
         editor.setGeometry(option.rect)
+
+
+TABLE_ROW_HEIGHT = 36
+
+
+class _EmptyTableOverlay(QLabel):
+    """Centered hint drawn over a table's viewport while the table has no rows."""
+
+    def __init__(self, table: QTableWidget, text: str):
+        super().__init__(text, table.viewport())
+        self._table = table
+        self.setObjectName("empty_state")
+        self.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.setWordWrap(True)
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        table.viewport().installEventFilter(self)
+        model = table.model()
+        model.rowsInserted.connect(self._sync)
+        model.rowsRemoved.connect(self._sync)
+        model.modelReset.connect(self._sync)
+        self._sync()
+
+    def eventFilter(self, obj, event) -> bool:
+        if event.type() == QEvent.Type.Resize:
+            self.setGeometry(self._table.viewport().rect())
+        return False
+
+    def _sync(self, *_args) -> None:
+        self.setGeometry(self._table.viewport().rect())
+        self.setVisible(self._table.rowCount() == 0)
+
+
+def apply_table_style(table: QTableWidget, empty_text: str = "") -> None:
+    """Give a data table the shared look: no grid or row numbers, left-aligned headers.
+
+    When ``empty_text`` is given, it is shown centered in the table while it has no rows.
+    """
+    table.setShowGrid(False)
+    table.verticalHeader().setVisible(False)
+    table.verticalHeader().setDefaultSectionSize(TABLE_ROW_HEIGHT)
+    table.horizontalHeader().setDefaultAlignment(
+        Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
+    )
+    table.horizontalHeader().setHighlightSections(False)
+    if empty_text:
+        table._empty_overlay = _EmptyTableOverlay(table, empty_text)
 
 
 @dataclass
@@ -275,6 +321,10 @@ class EntityTableScreenBase(QWidget):
         self._configure_inline_editing()
         self._table.setAlternatingRowColors(True)
         self._table.horizontalHeader().setStretchLastSection(True)
+        apply_table_style(
+            self._table,
+            "Aucun élément pour le moment.\nCliquez sur « Ajouter » pour commencer.",
+        )
         self._table.selectionModel().selectionChanged.connect(self._on_selection_changed)
         layout.addWidget(self._table)
 

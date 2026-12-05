@@ -42,6 +42,7 @@ from src.ui.widgets.entity_table import (
     EntityDescriptor,
     EntityTableScreen,
     ServiceStorage,
+    apply_table_style,
 )
 from src.ui.widgets.window_sizing import set_default_window_size
 from src.utils.dates import validate_date_format
@@ -622,8 +623,10 @@ class ConfigsScreen(_BaseConfigsScreen):
         self._table.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
         self._table.setAlternatingRowColors(True)
         self._table.horizontalHeader().setStretchLastSection(True)
-        self._table.verticalHeader().setVisible(False)
-        self._table.setShowGrid(False)
+        apply_table_style(
+            self._table,
+            "Aucune configuration sauvegardée.\nCliquez sur « Créer » pour en ajouter une.",
+        )
         self._table.itemSelectionChanged.connect(self._on_selection_changed_compat)
         layout.addWidget(self._table)
 
