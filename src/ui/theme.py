@@ -6,6 +6,7 @@ from pathlib import Path
 """Global application stylesheet for CVCreator."""
 
 _CHECKMARK_SVG = Path(os.path.dirname(__file__)) / "resources" / "checkmark.svg"
+_CHEVRON_SVG = Path(os.path.dirname(__file__)) / "resources" / "chevron-down.svg"
 
 DARK_THEME_TEMPLATE = """
 /* ============================================================
@@ -23,24 +24,18 @@ QWidget#sidebar {
     border-right: 1px solid #313244;
 }
 
-/* --- Sidebar Title (disabled button) --- */
-QWidget#sidebar QPushButton:disabled {
-    background-color: transparent;
-    border: none;
-    color: #cdd6f4;
-    font-size: 16px;
-}
-
 /* --- Navigation Buttons --- */
 QWidget#sidebar QPushButton {
     background-color: transparent;
     border: none;
+    border-left: 3px solid transparent;
     color: #a6adc8;
-    padding: 10px 12px;
-    padding-left: 16px;
+    padding: 8px 12px;
+    padding-left: 13px;
     font-size: 13px;
-    border-radius: 8px;
+    border-radius: 6px;
     text-align: left;
+    min-height: 0px;
 }
 
 QWidget#sidebar QPushButton:hover {
@@ -49,9 +44,34 @@ QWidget#sidebar QPushButton:hover {
 }
 
 QWidget#sidebar QPushButton:checked {
-    background-color: #89b4fa;
-    color: #1e1e2e;
+    background-color: #2a2d43;
+    border-left: 3px solid #89b4fa;
+    color: #89b4fa;
     font-weight: bold;
+}
+
+QLabel#sidebar_title {
+    background-color: transparent;
+    color: #cdd6f4;
+    font-size: 18px;
+    font-weight: bold;
+    padding: 6px 4px 2px 4px;
+}
+
+QLabel#sidebar_subtitle {
+    background-color: transparent;
+    color: #6c7086;
+    font-size: 11px;
+    padding: 0 4px 0 4px;
+}
+
+QLabel#sidebar_section {
+    background-color: transparent;
+    color: #6c7086;
+    font-size: 10px;
+    font-weight: bold;
+    letter-spacing: 1px;
+    padding: 12px 4px 4px 4px;
 }
 
 /* --- Stacked Widget (content area) --- */
@@ -97,8 +117,8 @@ QPushButton:pressed {
 }
 
 QPushButton:disabled {
-    background-color: #1e1e2e;
-    color: #45475a;
+    background-color: #24253a;
+    color: #6c7086;
     border-color: #313244;
 }
 
@@ -108,7 +128,7 @@ QPushButton#primary {
     color: #1e1e2e;
     border: none;
     font-weight: bold;
-    padding: 10px 24px;
+    padding: 8px 20px;
 }
 
 QPushButton#primary:hover {
@@ -121,8 +141,8 @@ QPushButton#primary:pressed {
 
 QPushButton#primary:disabled {
     background-color: #313244;
-    color: #45475a;
-    border: 1px solid #45475a;
+    color: #6c7086;
+    border: none;
 }
 
 /* --- Secondary Buttons (Edit, etc.) --- */
@@ -146,26 +166,33 @@ QPushButton#secondary:pressed {
 }
 
 QPushButton#secondary:disabled {
-    background-color: #313244;
-    color: #45475a;
+    background-color: #24253a;
+    color: #6c7086;
+    border-color: #313244;
 }
 
 /* --- Danger Buttons (Delete) --- */
 QPushButton#danger {
-    background-color: #f38ba8;
-    color: #1e1e2e;
-    border: none;
+    background-color: transparent;
+    color: #f38ba8;
+    border: 1px solid #f38ba8;
     font-weight: bold;
 }
 
 QPushButton#danger:hover {
+    background-color: #f38ba8;
+    color: #1e1e2e;
+}
+
+QPushButton#danger:pressed {
     background-color: #eba0ac;
+    color: #1e1e2e;
 }
 
 QPushButton#danger:disabled {
-    background-color: #313244;
-    color: #45475a;
-    border: 1px solid #45475a;
+    background-color: transparent;
+    color: #6c7086;
+    border: 1px solid #313244;
 }
 
 /* --- Tables --- */
@@ -181,30 +208,14 @@ QTableWidget {
 }
 
 QTableWidget::item {
-    padding: 6px;
-    border-bottom: 1px solid #313244;
+    padding: 4px 10px;
+    border: none;
+    border-bottom: 1px solid #2a2b3d;
 }
 
 QTableWidget::item:selected {
     background-color: #89b4fa;
     color: #1e1e2e;
-}
-
-QHeaderView::section {
-    background-color: #181825;
-    color: #a6adc8;
-    border: none;
-    border-bottom: 2px solid #45475a;
-    padding: 10px 8px;
-    font-size: 12px;
-    font-weight: bold;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-}
-
-QHeaderView::section:hover {
-    background-color: #313244;
-    color: #cdd6f4;
 }
 
 /* --- Scroll Areas --- */
@@ -311,9 +322,72 @@ QLabel {
 
 QLabel#section_title {
     color: #cdd6f4;
-    font-size: 18px;
+    font-size: 22px;
     font-weight: bold;
-    padding: 8px 0;
+    padding: 0;
+}
+
+QLabel#section_hint {
+    color: #7f849c;
+    font-size: 12px;
+}
+
+/* --- Card panels --- */
+QFrame#card {
+    background-color: #181825;
+    border: 1px solid #313244;
+    border-radius: 10px;
+}
+
+QFrame#card QLabel, QFrame#card QCheckBox {
+    background-color: transparent;
+}
+
+QLabel#card_title {
+    color: #a6adc8;
+    font-size: 11px;
+    font-weight: bold;
+    letter-spacing: 1px;
+}
+
+QFrame#card QScrollArea, QFrame#card QScrollArea > QWidget > QWidget {
+    background-color: transparent;
+}
+
+QFrame#card_separator {
+    background-color: #313244;
+    border: none;
+    max-height: 1px;
+    min-height: 1px;
+}
+
+/* --- CV preview area --- */
+QScrollArea#preview_scroll, QScrollArea#preview_scroll > QWidget > QWidget {
+    background-color: #11111b;
+    border-radius: 10px;
+}
+
+QLabel#preview_message {
+    background-color: transparent;
+    color: #7f849c;
+    font-size: 15px;
+    padding: 48px;
+}
+
+QLabel#preview_error {
+    background-color: transparent;
+    color: #f38ba8;
+    font-size: 15px;
+    padding: 48px;
+}
+
+/* --- Tooltips --- */
+QToolTip {
+    background-color: #313244;
+    color: #cdd6f4;
+    border: 1px solid #45475a;
+    border-radius: 4px;
+    padding: 4px 8px;
 }
 
 /* --- Combo Boxes --- */
@@ -322,9 +396,9 @@ QComboBox {
     color: #cdd6f4;
     border: 1px solid #45475a;
     border-radius: 6px;
-    padding: 8px 12px;
+    padding: 6px 12px;
     font-size: 13px;
-    min-height: 28px;
+    min-height: 22px;
 }
 
 QComboBox:hover {
@@ -337,14 +411,15 @@ QComboBox:focus {
 
 QComboBox::drop-down {
     border: none;
-    width: 24px;
+    width: 28px;
+    subcontrol-origin: padding;
+    subcontrol-position: center right;
 }
 
 QComboBox::down-arrow {
-    image: none;
-    border-left: 4px solid transparent;
-    border-right: 4px solid transparent;
-    border-top: 6px solid #a6adc8;
+    image: url({CHEVRON_PATH});
+    width: 12px;
+    height: 12px;
 }
 
 QComboBox QAbstractItemView {
@@ -390,6 +465,11 @@ QLabel#section_subtitle {
     font-size: 14px;
 }
 
+QLabel#form_label {
+    color: #a6adc8;
+    font-weight: bold;
+}
+
 /* --- Tag chip buttons --- */
 QPushButton[tagChip="true"] {
     background-color: #89b4fa;
@@ -408,15 +488,15 @@ QPushButton[tagChip="true"]:hover {
 /* --- Checkboxes --- */
 QCheckBox {
     color: #cdd6f4;
-    font-size: 14px;
-    spacing: 12px;
-    padding: 4px 8px;
+    font-size: 13px;
+    spacing: 10px;
+    padding: 4px 4px;
 }
 
 QCheckBox::indicator {
-    width: 24px;
-    height: 24px;
-    border-radius: 6px;
+    width: 20px;
+    height: 20px;
+    border-radius: 5px;
     border: 2px solid #585b70;
     background-color: #313244;
 }
@@ -520,14 +600,89 @@ QFileDialog QPushButton {
 
 /* --- Tag Input Container --- */
 QWidget#tagInput {
-    background-color: #1e1e2e;
-    border: 2px solid #45475a;
-    border-radius: 10px;
+    background-color: #313244;
+    border: 1px solid #45475a;
+    border-radius: 6px;
+}
+
+QWidget#tagInput:hover {
+    border-color: #585b70;
+}
+
+/* --- Tabs --- */
+QTabWidget::pane {
+    background-color: #181825;
+    border: 1px solid #313244;
+    border-radius: 8px;
+    top: -1px;
     padding: 4px;
 }
 
-QWidget#tagInput:focus {
-    border: 2px solid #89b4fa;
+QTabBar::tab {
+    background-color: transparent;
+    color: #a6adc8;
+    border: none;
+    border-bottom: 2px solid transparent;
+    padding: 8px 14px;
+    margin-right: 2px;
+}
+
+QTabBar::tab:hover {
+    color: #cdd6f4;
+}
+
+QTabBar::tab:selected {
+    color: #89b4fa;
+    border-bottom: 2px solid #89b4fa;
+    font-weight: bold;
+}
+
+/* --- Lists and trees --- */
+QListWidget, QTreeWidget, QPlainTextEdit {
+    background-color: #181825;
+    color: #cdd6f4;
+    border: none;
+    outline: none;
+}
+
+QPlainTextEdit {
+    background-color: #313244;
+    border: 1px solid #45475a;
+    border-radius: 6px;
+    padding: 6px;
+}
+
+QListWidget::item, QTreeWidget::item {
+    padding: 5px 4px;
+    border-radius: 4px;
+}
+
+QListWidget::item:hover, QTreeWidget::item:hover {
+    background-color: #313244;
+}
+
+QListWidget::item:selected, QTreeWidget::item:selected {
+    background-color: #45475a;
+    color: #cdd6f4;
+}
+
+QListWidget::indicator, QTreeWidget::indicator {
+    width: 16px;
+    height: 16px;
+    border-radius: 4px;
+    border: 2px solid #585b70;
+    background-color: #313244;
+}
+
+QListWidget::indicator:checked, QTreeWidget::indicator:checked {
+    background-color: #a6e3a1;
+    border-color: #a6e3a1;
+    image: url({CHECKMARK_PATH});
+}
+
+QTreeWidget::indicator:indeterminate {
+    background-color: #89b4fa;
+    border-color: #89b4fa;
 }
 
 /* --- Tag Chip (pill) --- */
@@ -600,9 +755,9 @@ QLabel#status {
 
 /* --- Empty State Labels --- */
 QLabel#empty_state {
-    color: #585b70;
+    background-color: transparent;
+    color: #7f849c;
     font-size: 14px;
-    font-style: italic;
     padding: 40px;
 }
 
@@ -635,7 +790,7 @@ QTableWidget#configs_table {
 }
 
 QTableWidget#configs_table::item {
-    padding: 6px 8px;
+    padding: 4px 10px;
     border: none;
 }
 
@@ -648,10 +803,17 @@ QHeaderView::section {
     background-color: #313244;
     color: #a6adc8;
     border: none;
-    border-bottom: 2px solid #45475a;
-    padding: 8px 12px;
-    font-size: 12px;
+    border-bottom: 1px solid #45475a;
+    padding: 8px 13px;
+    font-size: 11px;
     font-weight: bold;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+QTableCornerButton::section {
+    background-color: #313244;
+    border: none;
 }
 
 QHeaderView::section:first {
@@ -689,7 +851,11 @@ TEXT_MUTED = "#585b70"
 
 def get_dark_theme() -> str:
     """Return the dark theme stylesheet with resource paths resolved."""
-    return DARK_THEME_TEMPLATE.replace("{CHECKMARK_PATH}", str(_CHECKMARK_SVG))
+    return (
+        DARK_THEME_TEMPLATE
+        .replace("{CHECKMARK_PATH}", _CHECKMARK_SVG.as_posix())
+        .replace("{CHEVRON_PATH}", _CHEVRON_SVG.as_posix())
+    )
 
 
 # Backward-compatible alias
