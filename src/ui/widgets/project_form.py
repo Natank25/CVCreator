@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import Dict, List, Optional
 
+from PyQt6.QtGui import QIntValidator
 from PyQt6.QtWidgets import (
     QDialog,
     QDialogButtonBox,
@@ -16,8 +17,6 @@ from PyQt6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QIntValidator
 
 from src.models.project import Project
 from src.ui.widgets.tag_input import TagInputWidget

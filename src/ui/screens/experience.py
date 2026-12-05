@@ -4,6 +4,7 @@ from dataclasses import replace
 from typing import List
 
 from src.models.personal import Experience
+from src.paths import PERSONAL_FILE
 from src.ui.widgets.entity_table import (
     ColumnDef,
     DialogConfig,
@@ -13,7 +14,6 @@ from src.ui.widgets.entity_table import (
 )
 from src.ui.widgets.experience_form import ExperienceFormDialog
 from src.utils.dates import calculate_duration, validate_date_format
-from src.cli.options import PERSONAL_FILE
 
 
 def _set_experience_date(experience: Experience, field: str, value: str) -> Experience:

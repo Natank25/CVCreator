@@ -1,8 +1,12 @@
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import List
 
+from PyQt6.QtCore import Qt, QThread, QTimer, pyqtSignal
+from PyQt6.QtGui import QFont, QPainter, QPixmap
 from PyQt6.QtWidgets import (
+    QApplication,
     QCheckBox,
     QComboBox,
     QDialog,
@@ -11,29 +15,27 @@ from PyQt6.QtWidgets import (
     QFrame,
     QGridLayout,
     QHBoxLayout,
-    QInputDialog,
     QLabel,
     QMessageBox,
     QPushButton,
     QScrollArea,
+    QSizePolicy,
     QVBoxLayout,
     QWidget,
 )
-from PyQt6.QtCore import Qt, QThread, pyqtSignal, QTimer
-from PyQt6.QtGui import QFont, QPixmap, QPainter
-from PyQt6.QtWidgets import QSizePolicy
 
-from src.models.project import Project
-from src.models.personal import PersonalInfo
 from src.models.config import CVConfig
-from src.services.project_service import ProjectService
-from src.services.filter_service import FilterService
-from src.services.template_service import TemplateService
+from src.models.personal import PersonalInfo
+from src.models.project import Project
+from src.paths import CONFIGS_DIR_PATH, PERSONAL_FILE, TEMPLATES_DIR_PATH
+from src.services.config_service import ConfigService
+from src.services.cv_builder import CVBuilder
 from src.services.export_service import ExportService
-from src.utils.file_io import list_yaml_files, read_yaml
-from src.cli.options import CONFIGS_DIR_PATH, PERSONAL_FILE, TEMPLATES_DIR_PATH
+from src.services.filter_service import FilterService
+from src.services.personal_service import PersonalService
+from src.services.project_service import ProjectService
+from src.services.template_service import TemplateService
 from src.ui.widgets.window_sizing import set_default_window_size
-
 
 # Debounce interval (ms)
 PREVIEW_DEBOUNCE_MS = 300
@@ -66,6 +68,28 @@ class ExportWorker(QThread):
             self.error.emit(f"Erreur d'export: {e}")
 
 
+class PreviewWorker(QThread):
+    """Background worker that renders the preview pages (HTML → PDF → PNG)."""
+
+    rendered = pyqtSignal(int, list)  # request id, list of PNG bytes per page
+    failed = pyqtSignal(int, str)     # request id, error message
+
+    def __init__(self, export_service: ExportService, request_id: int, html_content: str):
+        super().__init__()
+        self._export_service = export_service
+        self._request_id = request_id
+        self._html_content = html_content
+
+    def run(self) -> None:
+        try:
+            pages = self._export_service.render_preview_pages(self._html_content)
+            self.rendered.emit(self._request_id, pages)
+        except ImportError:
+            self.failed.emit(self._request_id, "WeasyPrint ou PyMuPDF non installé.")
+        except Exception as e:
+            self.failed.emit(self._request_id, f"Erreur de rendu: {e}")
+
+
 class GenerateScreen(QWidget):
     """Screen for CV generation with project selection, template choice, live preview, and export."""
 
@@ -73,18 +97,32 @@ class GenerateScreen(QWidget):
         super().__init__(parent)
         self._project_service = project_service
         self._filter_service = FilterService()
+        self._cv_builder = CVBuilder(self._filter_service)
         self._template_service = TemplateService(TEMPLATES_DIR_PATH)
-        self._export_service = ExportService()
+        self._export_service = ExportService(base_url=TEMPLATES_DIR_PATH)
         self._projects: List[Project] = []
         self._displayed_projects: List[Project] = []
         self._checkboxes: List[QCheckBox] = []
         self._active_config: CVConfig | None = None
         self._worker: ExportWorker | None = None
         self._preview_timer: QTimer | None = None
+        self._preview_request_id = 0
+        self._preview_workers: set[PreviewWorker] = set()
+        self._preview_pixmap: QPixmap | None = None
         self._first_show = True
         self._setup_ui()
         self._load_saved_configs()
         self.refresh()  # Loads projects and checkboxes, but preview waits for showEvent
+        app = QApplication.instance()
+        if app is not None:
+            app.aboutToQuit.connect(self.wait_for_workers)
+
+    def wait_for_workers(self) -> None:
+        """Block until background preview/export threads finish (used on quit)."""
+        for worker in list(self._preview_workers):
+            worker.wait()
+        if self._worker is not None:
+            self._worker.wait()
 
     def _setup_ui(self) -> None:
         """Set up the screen UI with split-pane: config on left, preview on right."""
@@ -260,11 +298,11 @@ class GenerateScreen(QWidget):
         self._preview_timer.setInterval(PREVIEW_DEBOUNCE_MS)
         self._preview_timer.timeout.connect(self._update_preview)
 
-        # Debounced resize timer — re-render preview when window is resized
+        # Debounced resize timer — rescale the cached preview when window is resized
         self._resize_timer = QTimer(self)
         self._resize_timer.setSingleShot(True)
-        self._resize_timer.setInterval(300)
-        self._resize_timer.timeout.connect(self._update_preview)
+        self._resize_timer.setInterval(150)
+        self._resize_timer.timeout.connect(self._rescale_preview)
 
     def showEvent(self, event) -> None:
         """Render the preview after the widget is shown and layout is settled."""
@@ -296,7 +334,11 @@ class GenerateScreen(QWidget):
             self._show_preview_placeholder("Sélectionnez au moins un projet pour voir l'aperçu.")
             return
 
-        personal = self._load_personal()
+        try:
+            personal = self._load_personal()
+        except Exception as e:
+            self._show_preview_error(f"Impossible de lire les informations personnelles: {e}")
+            return
         if personal is None:
             self._show_preview_placeholder("Aucune information personnelle trouvée. Remplissez vos informations d'abord.")
             return
@@ -308,92 +350,87 @@ class GenerateScreen(QWidget):
 
         try:
             if self._active_config is not None:
-                personal, selected = self._filter_service.apply_content_filters(
+                personal, selected = self._cv_builder.apply_content(
                     personal, selected, self._active_config
                 )
             html = self._template_service.render(template_name, personal, selected)
-            self._display_preview(html)
         except Exception as e:
             self._show_preview_error(f"Erreur de rendu: {e}")
+            return
+        self._display_preview(html)
 
     def _display_preview(self, html: str) -> None:
-        """Display HTML content in the preview panel as a rendered PDF image.
+        """Render HTML in a background thread and show it as page images.
 
-        Renders HTML → PDF via WeasyPrint (same as CLI), then converts the PDF
-        pages to images via PyMuPDF and displays them in a QLabel.
-        This gives an exact visual match to the exported PDF.
+        Renders HTML → PDF via WeasyPrint (same engine as export), then
+        rasterizes the pages with PyMuPDF, so the preview matches the PDF.
+        Only the most recent request is displayed; stale results are dropped.
         """
         if self._preview_label is None:
             return
-        try:
-            from weasyprint import HTML as WeasyHTML
-            import pymupdf
+        self._preview_request_id += 1
+        worker = PreviewWorker(self._export_service, self._preview_request_id, html)
+        worker.rendered.connect(self._on_preview_rendered)
+        worker.failed.connect(self._on_preview_failed)
+        worker.finished.connect(lambda w=worker: self._preview_workers.discard(w))
+        self._preview_workers.add(worker)
+        worker.start()
 
-            # Step 1: Render HTML to PDF bytes (same engine as CLI)
-            pdf_bytes = WeasyHTML(string=html).write_pdf()
+    def _on_preview_failed(self, request_id: int, message: str) -> None:
+        if request_id == self._preview_request_id:
+            self._preview_pixmap = None
+            self._show_preview_error(message)
 
-            # Step 2: Render PDF pages to pixmaps via PNG bytes (most reliable)
-            doc = pymupdf.open(stream=pdf_bytes, filetype="pdf")
-            page_pixmaps = []
-            for page_num in range(len(doc)):
-                page = doc[page_num]
-                mat = pymupdf.Matrix(2, 2)  # 2x for crisp display
-                pixmap = page.get_pixmap(matrix=mat)
-                png_bytes = pixmap.tobytes("png")
-                # Load PNG bytes into QPixmap
-                pm = QPixmap()
-                pm.loadFromData(png_bytes, "PNG")
-                page_pixmaps.append(pm)
-            doc.close()
+    def _on_preview_rendered(self, request_id: int, pages: list) -> None:
+        """Combine rendered pages into one pixmap and display it."""
+        if request_id != self._preview_request_id:
+            return  # A newer render is pending
+        page_pixmaps = []
+        for png_bytes in pages:
+            pm = QPixmap()
+            pm.loadFromData(png_bytes, "PNG")
+            page_pixmaps.append(pm)
+        if not page_pixmaps:
+            self._preview_pixmap = None
+            self._show_preview_error("Aucune page dans le PDF.")
+            return
 
-            if not page_pixmaps:
-                self._show_preview_error("Aucune page dans le PDF.")
-                return
+        spacing = 40  # px between pages
+        total_height = sum(p.height() for p in page_pixmaps) + spacing * (len(page_pixmaps) - 1)
+        max_width = max(p.width() for p in page_pixmaps)
+        combined = QPixmap(max_width, total_height)
+        combined.fill(Qt.GlobalColor.white)
+        painter = QPainter(combined)
+        y_offset = 0
+        for pm in page_pixmaps:
+            painter.drawPixmap(0, y_offset, pm)
+            y_offset += pm.height() + spacing
+        painter.end()
 
-            # Step 3: Combine pages vertically with spacing
-            spacing = 40  # px between pages
-            total_height = sum(p.height() for p in page_pixmaps) + spacing * (len(page_pixmaps) - 1)
-            max_width = max(p.width() for p in page_pixmaps)
+        self._preview_pixmap = combined
+        self._preview_label.setStyleSheet("")
+        self._rescale_preview()
 
-            # Create a combined pixmap with pages stacked vertically
-            combined = QPixmap(max_width, total_height)
-            combined.fill(Qt.GlobalColor.white)
-            painter = QPainter(combined)
-            y_offset = 0
-            for pm in page_pixmaps:
-                painter.drawPixmap(0, y_offset, pm)
-                y_offset += pm.height() + spacing
-            painter.end()
-
-            # Step 4: Scale to fill the available preview area while maintaining aspect ratio
-            container = self._preview_container
-            avail_w = max(container.width(), 100)
-            avail_h = max(container.height(), 100)
-
-            # Scale to fit within both dimensions (keep aspect ratio)
-            scale_w = avail_w / combined.width()
-            scale_h = avail_h / combined.height()
-            scale = min(scale_w, scale_h)
-
-            scaled_w = int(combined.width() * scale)
-            scaled_h = int(combined.height() * scale)
-            scaled = combined.scaled(
-                scaled_w, scaled_h,
-                Qt.AspectRatioMode.KeepAspectRatio,
-                Qt.TransformationMode.SmoothTransformation
-            )
-
-            self._preview_label.setPixmap(scaled)
-        except ImportError:
-            # WeasyPrint or PyMuPDF not installed — show placeholder
-            self._show_preview_placeholder("WeasyPrint ou PyMuPDF non installé.")
-        except Exception as e:
-            self._show_preview_error(f"Erreur de rendu: {e}")
+    def _rescale_preview(self) -> None:
+        """Fit the cached preview pixmap into the preview area (keeps aspect ratio)."""
+        if self._preview_label is None or self._preview_pixmap is None:
+            return
+        container = self._preview_container
+        avail_w = max(container.width(), 100)
+        avail_h = max(container.height(), 100)
+        scaled = self._preview_pixmap.scaled(
+            avail_w, avail_h,
+            Qt.AspectRatioMode.KeepAspectRatio,
+            Qt.TransformationMode.SmoothTransformation,
+        )
+        self._preview_label.setPixmap(scaled)
 
     def _show_preview_placeholder(self, message: str) -> None:
         """Show a placeholder message in the preview panel."""
         if self._preview_label is None:
             return
+        self._preview_request_id += 1  # Discard any render still in flight
+        self._preview_pixmap = None
         self._preview_label.setText(message)
         self._preview_label.setStyleSheet(
             "color: #888; font-size: 16px;"
@@ -406,6 +443,7 @@ class GenerateScreen(QWidget):
         """Show an error message in the preview panel."""
         if self._preview_label is None:
             return
+        self._preview_pixmap = None
         self._preview_label.setText(f"⚠️ {message}")
         self._preview_label.setStyleSheet(
             "color: #e74c3c; font-size: 16px;"
@@ -463,12 +501,14 @@ class GenerateScreen(QWidget):
         self._saved_config_combo.clear()
         self._saved_config_combo.addItem("Sélectionner une configuration...", None)
 
-        for config_path in sorted(list_yaml_files(CONFIGS_DIR_PATH)):
-            try:
-                config = CVConfig.from_dict(read_yaml(config_path))
-            except Exception:
-                continue
+        config_service = ConfigService(CONFIGS_DIR_PATH)
+        for config in config_service.list_configs():
             self._saved_config_combo.addItem(config.name, config)
+        if config_service.load_errors:
+            names = ", ".join(name for name, _ in config_service.load_errors)
+            self._saved_config_combo.setToolTip(f"Configurations illisibles ignorées: {names}")
+        else:
+            self._saved_config_combo.setToolTip("")
 
         selected_index = self._saved_config_combo.findText(selected_name)
         if selected_index > 0:
@@ -510,16 +550,20 @@ class GenerateScreen(QWidget):
             self._template_combo.setCurrentIndex(template_index)
 
         self._active_tags = list(config.filter_tags)
-        if config.filter_tags:
-            projects = self._filter_service.filter_by_tags(self._projects, config.filter_tags)
-        elif config.selected_projects:
-            projects = self._filter_service.select_by_titles(self._projects, config.selected_projects)
-        else:
-            projects = list(self._projects)
+        try:
+            projects = self._cv_builder.select_projects(self._projects, config)
+        except ValueError as e:
+            QMessageBox.warning(self, "Période invalide", str(e))
+            projects = self._cv_builder.select_projects(
+                self._projects, replace(config, date_range=None)
+            )
 
         self._build_project_list(projects)
         self._build_active_tags()
-        self._status_label.setText("")
+        missing = self._cv_builder.missing_projects(self._projects, config)
+        self._status_label.setText(
+            f"Projets introuvables: {', '.join(missing)}" if missing else ""
+        )
         self._schedule_preview_update()
 
     def _filter_by_tag(self) -> None:
@@ -657,14 +701,11 @@ class GenerateScreen(QWidget):
         return selected
 
     def _load_personal(self) -> PersonalInfo | None:
-        """Load personal info from file."""
-        try:
-            data = read_yaml(PERSONAL_FILE)
-            if data:
-                return PersonalInfo.from_dict(data)
-        except Exception:
-            pass
-        return None
+        """Load personal info; None if the file is missing or empty.
+
+        Parse and schema errors are raised so they can be shown to the user.
+        """
+        return PersonalService(PERSONAL_FILE).load_optional()
 
     def _on_generate(self) -> None:
         """Generate and export the CV."""
@@ -673,22 +714,30 @@ class GenerateScreen(QWidget):
             QMessageBox.warning(self, "Erreur", "Sélectionnez au moins un projet.")
             return
 
-        personal = self._load_personal()
+        try:
+            personal = self._load_personal()
+        except Exception as e:
+            QMessageBox.warning(self, "Erreur", f"Impossible de lire les informations personnelles: {e}")
+            return
         if personal is None:
             QMessageBox.warning(self, "Erreur", "Aucune information personnelle trouvée. Remplissez vos informations d'abord.")
             return
 
         template_name = self._template_combo.currentData()
+        if not template_name:
+            QMessageBox.warning(self, "Erreur", "Aucun modèle sélectionné.")
+            return
         fmt = self._format_combo.currentData()
 
         if self._active_config is not None:
-            personal, selected = self._filter_service.apply_content_filters(
+            personal, selected = self._cv_builder.apply_content(
                 personal, selected, self._active_config
             )
 
         # Ask for output path
+        extension = "pdf" if fmt == "pdf" else "md"
         filter_text = "PDF (*.pdf)" if fmt == "pdf" else "Markdown (*.md)"
-        default_name = f"cv.{fmt}"
+        default_name = f"cv.{extension}"
         output_path, _ = QFileDialog.getSaveFileName(
             self,
             "Enregistrer le CV",
@@ -697,6 +746,8 @@ class GenerateScreen(QWidget):
         )
         if not output_path:
             return
+        if not output_path.lower().endswith(f".{extension}"):
+            output_path += f".{extension}"
 
         self._status_label.setText("Génération en cours...")
         self._generate_btn.setEnabled(False)

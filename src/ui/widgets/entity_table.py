@@ -10,14 +10,15 @@ from PyQt6.QtWidgets import (
     QDialog,
     QHBoxLayout,
     QLabel,
+    QMessageBox,
     QPushButton,
+    QStyledItemDelegate,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
     QWidget,
-    QMessageBox,
-    QStyledItemDelegate,
 )
+
 
 @dataclass
 class ColumnDef:
@@ -140,112 +141,11 @@ class YamlListStorage(Storage):
         write_yaml(self._yaml_file, data)
 
 
-class YamlDirStorage(Storage):
-    """
-    Storage for entities stored as individual YAML files in a directory.
-    
-    Used by: Configs (one file per config in configs/)
-    """
-
-    def __init__(
-        self,
-        directory: str,
-        name_attr: str = "name",
-        to_dict: Callable[[Any], Dict[str, Any]] = lambda e: e.to_dict(),
-        from_dict: Callable[[Dict[str, Any]], Any] = lambda d: None,  # type: ignore
-    ):
-        """
-        Args:
-            directory: Path to the directory containing entity YAML files.
-            name_attr: Attribute name on the entity that determines the filename.
-            to_dict: Converts an entity to a dict for serialization.
-            from_dict: Converts a dict from the file back to an entity.
-        """
-        self._directory = directory
-        self._name_attr = name_attr
-        self._to_dict = to_dict
-        self._from_dict = from_dict
-
-    def load(self) -> List[Any]:
-        import os
-        from src.utils.file_io import read_yaml
-        entities = []
-        if not os.path.isdir(self._directory):
-            return entities
-        for filename in os.listdir(self._directory):
-            if filename.endswith(".yaml") or filename.endswith(".yml"):
-                filepath = os.path.join(self._directory, filename)
-                try:
-                    data = read_yaml(filepath)
-                    if data:
-                        entities.append(self._from_dict(data))
-                except Exception:
-                    pass
-        return entities
-
-    def save_all(self, items: List[Any]) -> None:
-        import os
-        from src.utils.file_io import write_yaml
-        # Delete all existing YAML files, then rewrite from items
-        if os.path.isdir(self._directory):
-            for filename in os.listdir(self._directory):
-                if filename.endswith(".yaml") or filename.endswith(".yml"):
-                    os.remove(os.path.join(self._directory, filename))
-        for item in items:
-            name = getattr(item, self._name_attr)
-            filepath = os.path.join(self._directory, f"{name}.yaml")
-            write_yaml(filepath, self._to_dict(item))
-
-    def edit(self, old_item: Any, new_item: Any, items: List[Any]) -> None:
-        """Update one YAML entity, preserving unrelated files in the directory."""
-        import os
-
-        old_name = str(getattr(old_item, self._name_attr))
-        new_name = str(getattr(new_item, self._name_attr)).strip()
-        if (
-            not old_name
-            or "/" in old_name
-            or "\\" in old_name
-            or not new_name
-            or "/" in new_name
-            or "\\" in new_name
-        ):
-            raise ValueError("Le nom ne peut pas être vide ni contenir de séparateur de chemin.")
-
-        if any(
-            item is not old_item
-            and str(getattr(item, self._name_attr)).casefold() == new_name.casefold()
-            for item in items
-        ):
-            raise ValueError(f"Une configuration nommée '{new_name}' existe déjà.")
-
-        old_paths = [
-            os.path.join(self._directory, f"{old_name}{extension}")
-            for extension in (".yaml", ".yml")
-            if os.path.exists(os.path.join(self._directory, f"{old_name}{extension}"))
-        ]
-        new_path = os.path.join(self._directory, f"{new_name}.yaml")
-        if os.path.exists(new_path) and new_path not in old_paths:
-            raise ValueError(f"Une configuration nommée '{new_name}' existe déjà.")
-
-        from src.utils.file_io import write_yaml
-
-        write_yaml(new_path, self._to_dict(new_item))
-        for old_path in old_paths:
-            if old_path != new_path:
-                os.remove(old_path)
-
-        try:
-            items[items.index(old_item)] = new_item
-        except ValueError:
-            pass
-
-
 class ServiceStorage(Storage):
     """
     Storage backed by a service layer that handles CRUD via method calls.
     
-    Used by: Projects (ProjectService handles add/edit/delete)
+    Used by: Projects (ProjectService) and Configs (ConfigService)
     """
 
     def __init__(

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import sys
 
+from PyQt6.QtGui import QFont
 from PyQt6.QtWidgets import (
     QApplication,
     QHBoxLayout,
@@ -11,16 +12,15 @@ from PyQt6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-from PyQt6.QtGui import QFont
 
-from src.cli.options import PROJECTS_FILE
+from src.paths import PROJECTS_FILE
 from src.services.project_service import ProjectService
-from src.ui.screens.projects import ProjectsScreen
-from src.ui.screens.personal import PersonalScreen
+from src.ui.screens.configs import ConfigsScreen
 from src.ui.screens.education import EducationScreen
 from src.ui.screens.experience import ExperienceScreen
 from src.ui.screens.generate import GenerateScreen
-from src.ui.screens.configs import ConfigsScreen
+from src.ui.screens.personal import PersonalScreen
+from src.ui.screens.projects import ProjectsScreen
 from src.ui.theme import DARK_THEME
 from src.ui.widgets.window_sizing import set_default_window_size
 

@@ -30,19 +30,21 @@ from PyQt6.QtWidgets import (
 )
 
 from src.models.config import CVConfig
-from src.models.personal import PersonalInfo
 from src.models.project import Project
+from src.paths import CONFIGS_DIR_PATH, PERSONAL_FILE, PROJECTS_FILE, TEMPLATES_DIR_PATH
+from src.services.config_service import ConfigService, validate_config_name
+from src.services.personal_service import PersonalService
+from src.services.project_service import ProjectService
 from src.services.template_service import TemplateService
 from src.ui.widgets.entity_table import (
     ColumnDef,
     DialogConfig,
     EntityDescriptor,
     EntityTableScreen,
-    YamlDirStorage,
+    ServiceStorage,
 )
 from src.ui.widgets.window_sizing import set_default_window_size
-from src.cli.options import CONFIGS_DIR_PATH, PERSONAL_FILE, PROJECTS_FILE, TEMPLATES_DIR_PATH
-from src.utils.file_io import read_yaml, write_yaml
+from src.utils.dates import validate_date_format
 
 
 class ConfigEditDialog(QDialog):
@@ -69,24 +71,39 @@ class ConfigEditDialog(QDialog):
         self._setup_ui()
         self._fill_form()
 
-    @staticmethod
-    def _load_selection_options() -> tuple[
+    def _load_selection_options(self) -> tuple[
         dict[str, List[str]], List[Project], List[str]
     ]:
-        """Load available skills, projects, and templates for config selections."""
+        """Load available skills, projects, and templates for config selections.
+
+        Unreadable source files are reported once and treated as empty, so a
+        config can still be edited.
+        """
+        problems: List[str] = []
         try:
-            personal = PersonalInfo.from_dict(read_yaml(PERSONAL_FILE))
+            personal = PersonalService(PERSONAL_FILE).load_optional()
             skills_by_group = {
-                group: sorted(set(skills)) for group, skills in personal.skills.items()
+                group: sorted(set(skills))
+                for group, skills in (personal.skills if personal else {}).items()
             }
-        except Exception:
+        except Exception as e:
             skills_by_group = {}
+            problems.append(f"Informations personnelles: {e}")
 
         try:
-            project_data = read_yaml(PROJECTS_FILE)
-            projects = [Project.from_dict(item) for item in project_data.get("projects", [])]
-        except Exception:
+            projects = ProjectService(PROJECTS_FILE).list_projects()
+        except FileNotFoundError:
             projects = []
+        except Exception as e:
+            projects = []
+            problems.append(f"Projets: {e}")
+
+        if problems:
+            QMessageBox.warning(
+                self.parentWidget(),
+                "Données illisibles",
+                "Certaines données n'ont pas pu être chargées:\n" + "\n".join(problems),
+            )
 
         templates = TemplateService(TEMPLATES_DIR_PATH).list_templates()
         return skills_by_group, projects, templates
@@ -427,9 +444,10 @@ class ConfigEditDialog(QDialog):
 
     def _on_accept(self) -> None:
         """Validate and accept the dialog."""
-        name = self._name_input.text().strip()
-        if not name:
-            QMessageBox.warning(self, "Erreur", "Le nom est obligatoire.")
+        try:
+            name = validate_config_name(self._name_input.text())
+        except ValueError as e:
+            QMessageBox.warning(self, "Erreur", str(e))
             return
 
         template = self._template_input.currentData()
@@ -443,6 +461,13 @@ class ConfigEditDialog(QDialog):
 
         start_date = self._date_start_input.text().strip()
         end_date = self._date_end_input.text().strip()
+        for label, value in (("début", start_date), ("fin", end_date)):
+            if value and not validate_date_format(value):
+                QMessageBox.warning(
+                    self, "Erreur",
+                    f"Date de {label} invalide. Utilisez JJ-MM-AAAA ou MM-AAAA.",
+                )
+                return
 
         date_range = None
         if start_date or end_date:
@@ -470,18 +495,21 @@ class ConfigEditDialog(QDialog):
         return self._result
 
 
-_configs_storage = YamlDirStorage(
-    directory=CONFIGS_DIR_PATH,
-    name_attr="name",
-    from_dict=CVConfig.from_dict,
+def _config_service() -> ConfigService:
+    """Return a service for the (possibly patched) configs directory."""
+    return ConfigService(CONFIGS_DIR_PATH)
+
+
+_configs_storage = ServiceStorage(
+    list_fn=lambda: _config_service().list_configs(),
+    add_fn=lambda config: _config_service().save_config(config),
+    edit_fn=lambda old, new: _config_service().save_config(new, previous_name=old.name),
+    delete_fn=lambda config: _config_service().delete_config(config.name),
 )
 
 
 def _set_config_name(config: CVConfig, value: str) -> CVConfig:
-    value = value.strip()
-    if not value:
-        raise ValueError("Le nom de la configuration ne peut pas être vide.")
-    return replace(config, name=value)
+    return replace(config, name=validate_config_name(value))
 
 
 def _set_config_template(config: CVConfig, value: str) -> CVConfig:
@@ -605,6 +633,15 @@ class ConfigsScreen(_BaseConfigsScreen):
 
         self._update_action_buttons()
 
+    def refresh(self) -> None:
+        """Reload configs and report any file that could not be read."""
+        super().refresh()
+        service = _config_service()
+        service.list_configs()
+        if service.load_errors and self._status_label is not None:
+            details = "; ".join(f"{name}: {error}" for name, error in service.load_errors)
+            self._status_label.setText(f"⚠️ Configurations illisibles ignorées — {details}")
+
     def _on_selection_changed_compat(self) -> None:
         """Update status bar when selection changes."""
         self._update_action_buttons()
@@ -668,8 +705,11 @@ class ConfigsScreen(_BaseConfigsScreen):
         if config is None:
             return
 
-        filepath = os.path.join(CONFIGS_DIR_PATH, f"{config.name}.yaml")
-        write_yaml(filepath, config.to_dict())
+        try:
+            config = _config_service().save_config(config)
+        except (OSError, ValueError) as e:
+            QMessageBox.warning(self, "Erreur", str(e))
+            return
         QMessageBox.information(self, "Succès", f"Configuration '{config.name}' créée.")
         self.refresh()
 
@@ -687,17 +727,11 @@ class ConfigsScreen(_BaseConfigsScreen):
             if edited is None:
                 return
 
-            # Remove the old file
-            old_filepath_yaml = os.path.join(CONFIGS_DIR_PATH, f"{config.name}.yaml")
-            old_filepath_yml = os.path.join(CONFIGS_DIR_PATH, f"{config.name}.yml")
-            if os.path.exists(old_filepath_yaml):
-                os.remove(old_filepath_yaml)
-            if os.path.exists(old_filepath_yml):
-                os.remove(old_filepath_yml)
-
-            # Write the updated config
-            new_filepath = os.path.join(CONFIGS_DIR_PATH, f"{edited.name}.yaml")
-            write_yaml(new_filepath, edited.to_dict())
+            try:
+                edited = _config_service().save_config(edited, previous_name=config.name)
+            except (OSError, ValueError) as e:
+                QMessageBox.warning(self, "Erreur", str(e))
+                return
             QMessageBox.information(self, "Succès", f"Configuration '{edited.name}' mise à jour.")
             self.refresh()
 
@@ -717,12 +751,11 @@ class ConfigsScreen(_BaseConfigsScreen):
             QMessageBox.StandardButton.No,
         )
         if reply == QMessageBox.StandardButton.Yes:
-            filepath = os.path.join(CONFIGS_DIR_PATH, f"{config.name}.yaml")
-            if os.path.exists(filepath):
-                os.remove(filepath)
-            filepath_yml = os.path.join(CONFIGS_DIR_PATH, f"{config.name}.yml")
-            if os.path.exists(filepath_yml):
-                os.remove(filepath_yml)
+            try:
+                _config_service().delete_config(config.name)
+            except OSError as e:
+                QMessageBox.warning(self, "Erreur", str(e))
+                return
             QMessageBox.information(self, "Succès", f"Configuration '{config.name}' supprimée.")
             self.refresh()
 

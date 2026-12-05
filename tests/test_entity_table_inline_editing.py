@@ -13,6 +13,7 @@ from PyQt6.QtWidgets import QApplication, QDialog, QLineEdit, QMessageBox
 from src.models.config import CVConfig
 from src.models.personal import Education
 from src.models.project import Project
+from src.services.config_service import ConfigService
 from src.services.project_service import ProjectService
 from src.ui.screens.projects import ProjectsScreen
 from src.ui.theme import DARK_THEME
@@ -21,7 +22,6 @@ from src.ui.widgets.entity_table import (
     DialogConfig,
     EntityDescriptor,
     EntityTableScreen,
-    YamlDirStorage,
     YamlListStorage,
 )
 from src.utils.file_io import write_yaml
@@ -149,10 +149,9 @@ class EntityTableInlineEditingTest(unittest.TestCase):
             with open(note_path, "w", encoding="utf-8") as note:
                 note.write("preserve")
 
-            storage = YamlDirStorage(directory, from_dict=CVConfig.from_dict)
-            items = storage.load()
-            old_config = next(item for item in items if item.name == "Old")
-            storage.edit(old_config, replace(old_config, name="Renamed"), items)
+            service = ConfigService(directory)
+            old_config = service.get_config("Old")
+            service.save_config(replace(old_config, name="Renamed"), previous_name="Old")
 
             self.assertFalse(os.path.exists(old_path))
             self.assertTrue(os.path.exists(os.path.join(directory, "Renamed.yaml")))

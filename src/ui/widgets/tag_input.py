@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from typing import List
 
+from PyQt6.QtCore import QStringListModel, Qt, pyqtSignal
+from PyQt6.QtGui import QBrush, QColor, QPainter, QPen
 from PyQt6.QtWidgets import (
     QCompleter,
     QHBoxLayout,
@@ -11,8 +13,6 @@ from PyQt6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-from PyQt6.QtCore import Qt, pyqtSignal, QStringListModel, QRect, QPointF
-from PyQt6.QtGui import QShowEvent, QMouseEvent, QPainter, QColor, QPen, QBrush
 
 
 class _TagChip(QWidget):

@@ -1,28 +1,28 @@
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Dict, List
 
 from PyQt6.QtWidgets import (
-    QHBoxLayout,
-    QLabel,
-    QPushButton,
+    QAbstractItemView,
     QFormLayout,
+    QHBoxLayout,
+    QHeaderView,
+    QLabel,
     QLineEdit,
     QMessageBox,
+    QPushButton,
     QScrollArea,
     QTableWidget,
     QTableWidgetItem,
     QTextEdit,
     QVBoxLayout,
     QWidget,
-    QHeaderView,
-    QAbstractItemView,
 )
 
 from src.models.personal import PersonalInfo
-from src.utils.file_io import read_yaml, write_yaml
-from src.cli.options import PERSONAL_FILE
-from PyQt6.QtCore import Qt
+from src.paths import PERSONAL_FILE
+from src.services.personal_service import PersonalService
 
 
 class PersonalScreen(QWidget):
@@ -139,9 +139,9 @@ class PersonalScreen(QWidget):
     def refresh(self) -> None:
         """Reload personal info from file."""
         try:
-            data = read_yaml(PERSONAL_FILE)
-            if data:
-                self._personal = PersonalInfo.from_dict(data)
+            personal = PersonalService(PERSONAL_FILE).load_optional()
+            if personal is not None:
+                self._personal = personal
                 self._fill_form()
         except Exception as e:
             QMessageBox.warning(self, "Erreur", f"Impossible de charger les infos: {e}")
@@ -230,32 +230,33 @@ class PersonalScreen(QWidget):
         if skills is None:
             return
 
-        if self._personal is not None:
-            self._personal.name = name
-            self._personal.contact = contact
-            self._personal.summary = self._summary_input.toPlainText().strip()
-            self._personal.skills = skills
-            self._personal.languages = self._get_list_values(
-                self._languages_input.text()
+        service = PersonalService(PERSONAL_FILE)
+        try:
+            # Reload so education/experience edited on other screens are kept.
+            current = service.load_optional()
+        except Exception as e:
+            QMessageBox.warning(
+                self, "Erreur",
+                f"Impossible de relire les informations existantes, rien n'a été enregistré: {e}",
             )
-            self._personal.interests = self._get_list_values(
-                self._interests_input.text()
-            )
-            write_yaml(PERSONAL_FILE, self._personal.to_dict())
-            QMessageBox.information(self, "Succès", "Informations personnelles enregistrées.")
-        else:
-            self._personal = PersonalInfo(
-                name=name,
-                contact=contact,
-                summary=self._summary_input.toPlainText().strip(),
-                skills=skills,
-                languages=self._get_list_values(self._languages_input.text()),
-                interests=self._get_list_values(self._interests_input.text()),
-                education=[],
-                experience=[],
-            )
-            write_yaml(PERSONAL_FILE, self._personal.to_dict())
-            QMessageBox.information(self, "Succès", "Informations personnelles enregistrées.")
+            return
+
+        updated = replace(
+            current or PersonalInfo(name=name),
+            name=name,
+            contact=contact,
+            summary=self._summary_input.toPlainText().strip(),
+            skills=skills,
+            languages=self._get_list_values(self._languages_input.text()),
+            interests=self._get_list_values(self._interests_input.text()),
+        )
+        try:
+            service.save(updated)
+        except OSError as e:
+            QMessageBox.warning(self, "Erreur", f"Impossible d'enregistrer: {e}")
+            return
+        self._personal = updated
+        QMessageBox.information(self, "Succès", "Informations personnelles enregistrées.")
 
     def get_personal(self) -> PersonalInfo | None:
         """Return the current personal info."""

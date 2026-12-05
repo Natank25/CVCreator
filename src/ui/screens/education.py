@@ -4,6 +4,8 @@ from dataclasses import replace
 from typing import List
 
 from src.models.personal import Education
+from src.paths import PERSONAL_FILE
+from src.ui.widgets.education_form import EducationFormDialog
 from src.ui.widgets.entity_table import (
     ColumnDef,
     DialogConfig,
@@ -11,8 +13,6 @@ from src.ui.widgets.entity_table import (
     EntityTableScreen,
     YamlListStorage,
 )
-from src.ui.widgets.education_form import EducationFormDialog
-from src.cli.options import PERSONAL_FILE
 from src.utils.dates import validate_date_format
 
 
