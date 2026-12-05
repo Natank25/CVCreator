@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from typing import List, Optional
 
 from src.utils.dates import validate_date_format
@@ -65,6 +66,17 @@ def validate_member_count(member_count: object) -> Optional[str]:
         return None
     if isinstance(member_count, bool) or not isinstance(member_count, int) or member_count < 1:
         return "Member count must be a positive integer"
+    return None
+
+
+def validate_optional_date(value: Optional[str], field_name: str) -> Optional[str]:
+    """Validate an optional DD-MM-YYYY or MM-YYYY date.
+
+    Returns:
+        Error message if validation fails, None if valid or empty.
+    """
+    if value and not validate_date_format(value):
+        return f"{field_name} must use DD-MM-YYYY or MM-YYYY"
     return None
 
 

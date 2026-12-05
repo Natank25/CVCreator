@@ -1,22 +1,29 @@
 from __future__ import annotations
 
 import re
-from datetime import datetime
+from datetime import date, datetime
 from typing import Optional
 
 
-def parse_date(date_str: str) -> Optional[datetime]:
+def parse_date(date_str: object) -> Optional[datetime]:
     """Parse a date string in DD-MM-YYYY or MM-YYYY format.
 
-    Also handles integer years (e.g., 2024) commonly found in YAML configs.
+    Also handles integer years (e.g., 2024) and date objects, which YAML
+    produces for unquoted values such as ``2024`` or ``2024-03-15``.
 
     Args:
-        date_str: Date string to parse, or an integer year.
+        date_str: Date string to parse, an integer year, or a date object.
 
     Returns:
         datetime object if valid, None otherwise.
     """
     if not date_str:
+        return None
+    if isinstance(date_str, datetime):
+        return date_str
+    if isinstance(date_str, date):
+        return datetime(date_str.year, date_str.month, date_str.day)
+    if isinstance(date_str, bool):
         return None
     # Handle integer years from YAML (e.g., 2024)
     if isinstance(date_str, int):
@@ -44,6 +51,19 @@ def parse_date(date_str: str) -> Optional[datetime]:
     return None
 
 
+def normalize_date_value(value: object) -> str:
+    """Convert a raw YAML date value to the stored string form.
+
+    Date objects (from unquoted ISO dates in YAML) become ``DD-MM-YYYY``;
+    ``None`` becomes an empty string; everything else is converted with str().
+    """
+    if value is None:
+        return ""
+    if isinstance(value, (date, datetime)):
+        return value.strftime("%d-%m-%Y")
+    return str(value)
+
+
 def validate_date_format(date_str: str) -> bool:
     """Validate that a date string matches DD-MM-YYYY or MM-YYYY format.
 
@@ -58,7 +78,7 @@ def validate_date_format(date_str: str) -> bool:
     return parse_date(date_str) is not None
 
 
-def format_date_display(date_str: str) -> str:
+def format_date_display(date_str: object) -> str:
     """Format a stored date (DD-MM-YYYY or MM-YYYY) for display as MM-YYYY.
 
     Also handles integer years (e.g., 2024) from YAML configs.
@@ -75,7 +95,7 @@ def format_date_display(date_str: str) -> str:
     return dt.strftime("%m-%Y")
 
 
-def calculate_duration(start_date: Optional[str], end_date: Optional[str]) -> str:
+def calculate_duration(start_date: object, end_date: object) -> str:
     """Calculate the duration between two dates in French.
 
     Args:
@@ -113,7 +133,7 @@ def calculate_duration(start_date: Optional[str], end_date: Optional[str]) -> st
     if years > 0:
         parts.append(f"{years} an{'s' if years > 1 else ''}")
     if months > 0:
-        parts.append(f"{months} mois" if months > 1 else f"{months} mois")
+        parts.append(f"{months} mois")
 
     if not parts:
         return "Moins d'un mois"
