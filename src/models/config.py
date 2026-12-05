@@ -3,6 +3,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional
 
+from src.models._parsing import require, to_date_str, to_str_list
+
 
 @dataclass
 class CVConfig:
@@ -38,13 +40,13 @@ class CVConfig:
     def from_dict(cls, data: Dict[str, object]) -> "CVConfig":
         """Create a CVConfig instance from a dictionary."""
         return cls(
-            name=str(data["name"]),
-            template=str(data.get("template", "minimal")),
-            filter_tags=[str(t) for t in data.get("filter_tags", [])],
-            selected_projects=[str(p) for p in data.get("selected_projects", [])],
-            selected_skill_groups=[str(group) for group in data.get("selected_skill_groups", [])],
-            selected_skills=[str(skill) for skill in data.get("selected_skills", [])],
-            selected_technologies=[str(technology) for technology in data.get("selected_technologies", [])],
+            name=str(require(data, "name", "Config")),
+            template=str(data.get("template") or "minimal"),
+            filter_tags=to_str_list(data.get("filter_tags")),
+            selected_projects=to_str_list(data.get("selected_projects")),
+            selected_skill_groups=to_str_list(data.get("selected_skill_groups")),
+            selected_skills=to_str_list(data.get("selected_skills")),
+            selected_technologies=to_str_list(data.get("selected_technologies")),
             date_range=_parse_date_range(data.get("date_range")),
             project_descriptions=_parse_project_descriptions(
                 data.get("project_descriptions")
@@ -55,7 +57,8 @@ class CVConfig:
 def _parse_date_range(value: object) -> Optional[Dict[str, str]]:
     """Parse date range from dictionary data."""
     if isinstance(value, dict) and value:
-        return {str(k): str(v) for k, v in value.items()}
+        parsed = {str(k): to_date_str(v) for k, v in value.items() if v not in (None, "")}
+        return parsed or None
     return None
 
 

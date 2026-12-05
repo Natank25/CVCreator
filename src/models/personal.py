@@ -3,6 +3,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Dict, List
 
+from src.models._parsing import require, to_date_str, to_str, to_str_dict, to_str_list
+
 
 @dataclass
 class Education:
@@ -28,11 +30,11 @@ class Education:
     def from_dict(cls, data: Dict[str, object]) -> "Education":
         """Create an Education instance from a dictionary."""
         return cls(
-            institution=str(data["institution"]),
-            degree=str(data["degree"]),
-            start_date=str(data["start_date"]),
-            end_date=str(data.get("end_date", "")),
-            description=str(data.get("description", "")),
+            institution=str(require(data, "institution", "Education")),
+            degree=str(require(data, "degree", "Education")),
+            start_date=to_date_str(require(data, "start_date", "Education")),
+            end_date=to_date_str(data.get("end_date")),
+            description=to_str(data.get("description")),
         )
 
 
@@ -60,11 +62,11 @@ class Experience:
     def from_dict(cls, data: Dict[str, object]) -> "Experience":
         """Create an Experience instance from a dictionary."""
         return cls(
-            company=str(data["company"]),
-            position=str(data["position"]),
-            start_date=str(data["start_date"]),
-            end_date=str(data.get("end_date", "")),
-            description=str(data.get("description", "")),
+            company=str(require(data, "company", "Experience")),
+            position=str(require(data, "position", "Experience")),
+            start_date=to_date_str(require(data, "start_date", "Experience")),
+            end_date=to_date_str(data.get("end_date")),
+            description=to_str(data.get("description")),
         )
 
 
@@ -97,42 +99,29 @@ class PersonalInfo:
     @classmethod
     def from_dict(cls, data: Dict[str, object]) -> "PersonalInfo":
         """Create a PersonalInfo instance from a dictionary."""
-        skills_data = data.get("skills", {})
+        skills_data = data.get("skills") or {}
         if isinstance(skills_data, list):
-            skills = {"Général": [str(skill) for skill in skills_data]}
+            skills = {"Général": to_str_list(skills_data)}
         elif isinstance(skills_data, dict):
             skills = {
-                str(section): [str(skill) for skill in section_skills]
+                str(section): to_str_list(section_skills)
                 for section, section_skills in skills_data.items()
                 if isinstance(section_skills, list)
             }
         else:
             skills = {}
 
-        languages_data = data.get("languages", [])
-        languages = (
-            [str(language) for language in languages_data]
-            if isinstance(languages_data, list)
-            else []
-        )
-        interests_data = data.get("interests", [])
-        interests = (
-            [str(interest) for interest in interests_data]
-            if isinstance(interests_data, list)
-            else []
-        )
-
         return cls(
-            name=str(data["name"]),
-            contact={str(k): str(v) for k, v in data.get("contact", {}).items()},
-            summary=str(data.get("summary", "")),
+            name=str(require(data, "name", "Personal info")),
+            contact=to_str_dict(data.get("contact")),
+            summary=to_str(data.get("summary")),
             skills=skills,
-            languages=languages,
-            interests=interests,
+            languages=to_str_list(data.get("languages")) if isinstance(data.get("languages"), list) else [],
+            interests=to_str_list(data.get("interests")) if isinstance(data.get("interests"), list) else [],
             education=[
-                Education.from_dict(e) for e in data.get("education", [])
+                Education.from_dict(e) for e in data.get("education") or []
             ],
             experience=[
-                Experience.from_dict(e) for e in data.get("experience", [])
+                Experience.from_dict(e) for e in data.get("experience") or []
             ],
         )

@@ -3,6 +3,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional
 
+from src.models._parsing import require, to_date_str, to_str, to_str_dict, to_str_list
+
 
 @dataclass
 class Project:
@@ -41,32 +43,16 @@ class Project:
     def from_dict(cls, data: Dict[str, object]) -> "Project":
         """Create a Project instance from a dictionary."""
         return cls(
-            title=str(data["title"]),
-            description=str(data["description"]),
-            technologies=_to_str_list(data.get("technologies", [])),
-            tags=_to_str_list(data.get("tags", [])),
-            start_date=str(data.get("start_date", "")),
-            end_date=str(data["end_date"]) if data.get("end_date") else None,
-            links=_to_str_dict(data.get("links", {})),
-            project_type=str(data.get("project_type", "")),
+            title=str(require(data, "title", "Project")),
+            description=str(require(data, "description", "Project")),
+            technologies=to_str_list(data.get("technologies")),
+            tags=to_str_list(data.get("tags")),
+            start_date=to_date_str(data.get("start_date")),
+            end_date=to_date_str(data["end_date"]) if data.get("end_date") else None,
+            links=to_str_dict(data.get("links")),
+            project_type=to_str(data.get("project_type")),
             member_count=_to_optional_int(data.get("member_count")),
         )
-
-
-def _to_str_list(value: object) -> List[str]:
-    """Convert a value to a list of strings."""
-    if isinstance(value, list):
-        return [str(item) for item in value]
-    if isinstance(value, str):
-        return [value] if value else []
-    return []
-
-
-def _to_str_dict(value: object) -> Dict[str, str]:
-    """Convert a value to a dict of strings."""
-    if isinstance(value, dict):
-        return {str(k): str(v) for k, v in value.items()}
-    return {}
 
 
 def _to_optional_int(value: object) -> Optional[int]:
