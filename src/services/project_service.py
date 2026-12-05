@@ -1,14 +1,14 @@
 from __future__ import annotations
 
-from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from src.models.project import Project
 from src.utils.file_io import read_yaml, write_yaml
 from src.utils.validators import (
+    validate_member_count,
+    validate_optional_date,
     validate_project_description,
     validate_project_title,
-    validate_member_count,
     validate_tags,
     validate_technologies,
 )
@@ -93,6 +93,14 @@ class ProjectService:
         if member_count_error:
             raise ValueError(member_count_error)
 
+        for field_name, value in (
+            ("Start date", project.start_date),
+            ("End date", project.end_date),
+        ):
+            date_error = validate_optional_date(value, field_name)
+            if date_error:
+                raise ValueError(date_error)
+
         existing = self.get_project(project.title)
         if existing is not None:
             raise ValueError(f"Project '{project.title}' already exists")
@@ -140,10 +148,16 @@ class ProjectService:
             target.tags = validate_tags(kwargs["tags"])
 
         if "start_date" in kwargs:
-            target.start_date = kwargs["start_date"]
+            date_error = validate_optional_date(kwargs["start_date"], "Start date")
+            if date_error:
+                raise ValueError(date_error)
+            target.start_date = kwargs["start_date"] or ""
 
         if "end_date" in kwargs:
-            target.end_date = kwargs["end_date"]
+            date_error = validate_optional_date(kwargs["end_date"], "End date")
+            if date_error:
+                raise ValueError(date_error)
+            target.end_date = kwargs["end_date"] or None
 
         if "links" in kwargs:
             target.links = kwargs["links"]
