@@ -117,5 +117,5 @@ The template list is discovered from `.html` files in the configured template di
 - Use only the context variables and filters listed here unless code confirms additional ones.
 - Preserve optional-data guards and avoid rendering empty sections.
 - Do not claim Markdown export preserves CSS or arbitrary HTML structure.
-- Do not promise that external assets, JavaScript, or web fonts will be available in exported output.
+- Do not promise that remote assets, JavaScript, or web fonts will be available in exported output. Relative asset URLs are resolved against the `templates/` directory for PDF export and preview only (not Markdown).
 - Keep generated templates valid HTML and Jinja; verify by rendering through the application when practical.

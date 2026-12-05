@@ -293,4 +293,4 @@ The template name (without `.html`) will appear in the template selection list a
 - **Avoid JavaScript**: No JS execution in PDF rendering.
 - **Use standard fonts**: Stick to system fonts (Segoe UI, Arial, Helvetica, Times New Roman).
 - **Page breaks**: Use `page-break-inside: avoid;` on project/experience blocks to prevent splitting across pages.
-- **No external images**: Embed images as base64 data URIs if needed.
+- **Local images**: Relative URLs (for example `<img src="assets/photo.jpg">` or a CSS `url(...)`) are resolved against the `templates/` directory in PDF export and in the live preview. Remote URLs are not recommended; base64 data URIs also work.
