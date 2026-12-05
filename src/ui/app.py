@@ -2,10 +2,11 @@ from __future__ import annotations
 
 import sys
 
-from PyQt6.QtGui import QFont
+from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
     QApplication,
     QHBoxLayout,
+    QLabel,
     QMainWindow,
     QPushButton,
     QStackedWidget,
@@ -44,20 +45,20 @@ class MainWindow(QMainWindow):
         # Sidebar
         self._sidebar = QWidget()
         self._sidebar.setObjectName("sidebar")
-        self._sidebar.setFixedWidth(200)
+        self._sidebar.setFixedWidth(210)
         sidebar_layout = QVBoxLayout(self._sidebar)
-        sidebar_layout.setContentsMargins(12, 12, 12, 12)
+        sidebar_layout.setContentsMargins(12, 20, 12, 16)
         sidebar_layout.setSpacing(2)
 
         # Title
-        title_btn = QPushButton("📄 CVCreator")
-        title_btn.setFont(QFont("Segoe UI", 16, QFont.Weight.Bold))
-        title_btn.setFixedHeight(56)
-        title_btn.setEnabled(False)
-        sidebar_layout.addWidget(title_btn)
-
-        # Spacer after title
-        sidebar_layout.addSpacing(8)
+        title = QLabel("CVCreator")
+        title.setObjectName("sidebar_title")
+        sidebar_layout.addWidget(title)
+        subtitle = QLabel("Gestion et génération de CV")
+        subtitle.setObjectName("sidebar_subtitle")
+        sidebar_layout.addWidget(subtitle)
+        sidebar_layout.addSpacing(12)
+        sidebar_layout.addWidget(self._section_label("DONNÉES"))
 
         # Navigation buttons
         self._nav_buttons: list[tuple[QPushButton, str]] = []
@@ -91,6 +92,9 @@ class MainWindow(QMainWindow):
         btn.clicked.connect(lambda: self._switch_to("experience"))
         self._nav_buttons.append((btn, "experience"))
 
+        sidebar_layout.addSpacing(8)
+        sidebar_layout.addWidget(self._section_label("CV"))
+
         # Generate
         generate_screen = GenerateScreen(self._project_service)
         screens_map["generate"] = generate_screen
@@ -122,11 +126,19 @@ class MainWindow(QMainWindow):
         self._switch_to("projects")
         set_default_window_size(self, 1440, 900, 1100, 700)
 
+    @staticmethod
+    def _section_label(text: str) -> QLabel:
+        """Create a small uppercase heading for a group of sidebar entries."""
+        label = QLabel(text)
+        label.setObjectName("sidebar_section")
+        return label
+
     def _add_nav_btn(self, text: str, layout: QVBoxLayout) -> QPushButton:
         """Add a navigation button to the sidebar."""
         btn = QPushButton(text)
         btn.setCheckable(True)
-        btn.setFixedHeight(42)
+        btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        btn.setFixedHeight(38)
         layout.addWidget(btn)
         return btn
 
