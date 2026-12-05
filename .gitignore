@@ -1,2 +1,22 @@
+# Virtual environments
 /venv/
+/.venv/
+
+# IDE
 .idea
+.vscode/
+
+# Python bytecode and tool caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Generated CVs (exports land in the project root by default)
+/*.pdf
+/*.md.out
+/output/
+
+# Temporary files left by interrupted atomic writes
+.*.tmp
