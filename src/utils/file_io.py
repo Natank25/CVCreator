@@ -1,81 +1,59 @@
 from __future__ import annotations
 
-import json
+import os
+import tempfile
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List
 
 import yaml
 
+YAML_SUFFIXES = (".yaml", ".yml")
+
 
 def read_yaml(file_path: str) -> Dict[str, Any]:
-    """Read and parse a YAML file.
+    """Read and parse a YAML file whose root is a mapping.
 
     Args:
         file_path: Path to the YAML file.
 
     Returns:
-        Parsed dictionary from the YAML file.
+        Parsed dictionary from the YAML file (empty if the file is empty).
 
     Raises:
         FileNotFoundError: If the file does not exist.
         yaml.YAMLError: If the file contains invalid YAML.
+        ValueError: If the YAML root is not a mapping.
     """
     path = Path(file_path)
     if not path.exists():
         raise FileNotFoundError(f"YAML file not found: {file_path}")
     with open(path, "r", encoding="utf-8") as f:
         data = yaml.safe_load(f)
-    return data if data is not None else {}
+    if data is None:
+        return {}
+    if not isinstance(data, dict):
+        raise ValueError(f"{file_path}: the YAML root must be a mapping")
+    return data
 
 
 def write_yaml(file_path: str, data: Dict[str, Any]) -> None:
-    """Write data to a YAML file.
+    """Write data to a YAML file atomically.
 
     Args:
         file_path: Path to the output YAML file.
         data: Dictionary to serialize.
     """
-    path = Path(file_path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with open(path, "w", encoding="utf-8") as f:
-        yaml.dump(data, f, default_flow_style=False, allow_unicode=True, sort_keys=False)
-
-
-def read_json(file_path: str) -> Dict[str, Any]:
-    """Read and parse a JSON file.
-
-    Args:
-        file_path: Path to the JSON file.
-
-    Returns:
-        Parsed dictionary from the JSON file.
-
-    Raises:
-        FileNotFoundError: If the file does not exist.
-        json.JSONDecodeError: If the file contains invalid JSON.
-    """
-    path = Path(file_path)
-    if not path.exists():
-        raise FileNotFoundError(f"JSON file not found: {file_path}")
-    with open(path, "r", encoding="utf-8") as f:
-        return json.load(f)
-
-
-def write_json(file_path: str, data: Dict[str, Any]) -> None:
-    """Write data to a JSON file.
-
-    Args:
-        file_path: Path to the output JSON file.
-        data: Dictionary to serialize.
-    """
-    path = Path(file_path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(data, f, indent=2, ensure_ascii=False)
+    content = yaml.safe_dump(
+        data, default_flow_style=False, allow_unicode=True, sort_keys=False
+    )
+    write_text(file_path, content)
 
 
 def write_text(file_path: str, content: str) -> None:
-    """Write raw text content to a file.
+    """Write text to a file atomically.
+
+    The content is written to a temporary file in the same directory, then
+    moved over the target, so a crash mid-write never leaves a truncated file.
 
     Args:
         file_path: Path to the output file.
@@ -83,21 +61,27 @@ def write_text(file_path: str, content: str) -> None:
     """
     path = Path(file_path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    with open(path, "w", encoding="utf-8") as f:
-        f.write(content)
+    fd, tmp_path = tempfile.mkstemp(
+        dir=path.parent, prefix=f".{path.name}.", suffix=".tmp"
+    )
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(content)
+            f.flush()
+            os.fsync(f.fileno())
+        if path.exists():
+            os.chmod(tmp_path, path.stat().st_mode & 0o777)
+        os.replace(tmp_path, path)
+    except BaseException:
+        try:
+            os.unlink(tmp_path)
+        except FileNotFoundError:
+            pass
+        raise
 
 
-def ensure_directory(directory: str) -> None:
-    """Ensure a directory exists, creating it if necessary.
-
-    Args:
-        directory: Path to the directory.
-    """
-    Path(directory).mkdir(parents=True, exist_ok=True)
-
-
-def list_yaml_files(directory: str) -> list[str]:
-    """List all YAML files in a directory.
+def list_yaml_files(directory: str) -> List[str]:
+    """List all YAML files (.yaml and .yml) in a directory, sorted by name.
 
     Args:
         directory: Path to the directory.
@@ -106,6 +90,9 @@ def list_yaml_files(directory: str) -> list[str]:
         List of YAML file paths.
     """
     path = Path(directory)
-    if not path.exists():
+    if not path.is_dir():
         return []
-    return [str(f) for f in path.glob("*.yaml") if f.is_file()]
+    return sorted(
+        str(f) for f in path.iterdir()
+        if f.is_file() and f.suffix.lower() in YAML_SUFFIXES
+    )
