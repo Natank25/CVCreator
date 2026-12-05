@@ -6,23 +6,25 @@ import sys
 from typing import List, Optional
 
 import click
+import yaml
 
-from src.cli.options import (
+from src.models.config import CVConfig
+from src.models.personal import Education, Experience, PersonalInfo
+from src.models.project import Project
+from src.paths import (
     CONFIGS_DIR_PATH,
     PERSONAL_FILE,
     PROJECTS_FILE,
     TEMPLATES_DIR_PATH,
 )
-from src.models.config import CVConfig
-from src.models.personal import Education, Experience, PersonalInfo
-from src.models.project import Project
+from src.services.config_service import ConfigService
+from src.services.cv_builder import CVBuilder
 from src.services.export_service import ExportService
 from src.services.filter_service import FilterService
+from src.services.personal_service import PersonalService
 from src.services.project_service import ProjectService
 from src.services.template_service import TemplateService
 from src.utils.dates import calculate_duration, format_date_display, validate_date_format
-from src.utils.file_io import list_yaml_files, read_yaml, write_yaml
-
 
 # ─── Utilitaires ─────────────────────────────────────────────────────────────
 
@@ -181,19 +183,43 @@ def _list_all_templates() -> List[str]:
 def _load_personal() -> PersonalInfo:
     """Charger les informations personnelles depuis le fichier YAML."""
     try:
-        data = read_yaml(PERSONAL_FILE)
-        return PersonalInfo.from_dict(data)
+        return PersonalService(PERSONAL_FILE).load()
     except FileNotFoundError:
         click.echo(
             "\n✗ Informations personnelles introuvables. Modifiez d'abord data/personal.yaml.",
             err=True,
         )
         sys.exit(1)
+    except (ValueError, yaml.YAMLError) as e:
+        click.echo(f"\n✗ data/personal.yaml est invalide : {e}", err=True)
+        sys.exit(1)
 
 
 def _save_personal(personal: PersonalInfo) -> None:
     """Sauvegarder les informations personnelles dans le fichier YAML."""
-    write_yaml(PERSONAL_FILE, personal.to_dict())
+    PersonalService(PERSONAL_FILE).save(personal)
+
+
+def _export(html: str, fmt: str, output_file: str) -> None:
+    """Exporter le HTML rendu au format demandé et quitter en cas d'erreur."""
+    if fmt == "pdf" and not output_file.endswith(".pdf"):
+        output_file += ".pdf"
+    elif fmt == "markdown" and not output_file.endswith(".md"):
+        output_file += ".md"
+
+    export_svc = ExportService(base_url=TEMPLATES_DIR_PATH)
+    try:
+        if fmt == "pdf":
+            export_svc.export_to_pdf(html, output_file)
+        else:
+            export_svc.export_to_markdown(html, output_file)
+        click.echo(f"\n✓ CV généré : {output_file}")
+    except ImportError as e:
+        click.echo(f"\n✗ {e}", err=True)
+        sys.exit(1)
+    except Exception as e:
+        click.echo(f"\n✗ Erreur d'export : {e}", err=True)
+        sys.exit(1)
 
 
 def _select_education_index(personal: PersonalInfo) -> Optional[int]:
@@ -490,7 +516,7 @@ def generate_cv() -> None:
         if not titles:
             click.echo("Aucun projet sélectionné. Abandon.")
             return
-        selected = [p for p in all_projects if p.title in titles]
+        selected = filter_svc.select_by_titles(all_projects, titles)
     elif method == "2":
         all_tags: List[str] = sorted({tag for p in all_projects for tag in p.tags})
         if all_tags:
@@ -532,42 +558,14 @@ def generate_cv() -> None:
     output_file = _prompt_optional("  Nom du fichier de sortie", f"cv_{template_name}")
 
     # Rendu et export
-    template_svc = TemplateService(TEMPLATES_DIR_PATH)
-    export_svc = ExportService()
-
+    personal = _load_personal()
     try:
-        personal_data = read_yaml(PERSONAL_FILE)
-        personal = PersonalInfo.from_dict(personal_data)
-    except FileNotFoundError:
-        click.echo(
-            "\n✗ Informations personnelles introuvables. Modifiez d'abord data/personal.yaml.", err=True
-        )
-        sys.exit(1)
-
-    try:
-        html = template_svc.render(template_name, personal, selected)
+        html = TemplateService(TEMPLATES_DIR_PATH).render(template_name, personal, selected)
     except Exception as e:
         click.echo(f"\n✗ Erreur de modèle : {e}", err=True)
         sys.exit(1)
 
-    # Assurer l'extension correcte
-    if fmt == "pdf" and not output_file.endswith(".pdf"):
-        output_file += ".pdf"
-    elif fmt == "markdown" and not output_file.endswith(".md"):
-        output_file += ".md"
-
-    try:
-        if fmt == "pdf":
-            export_svc.export_to_pdf(html, output_file)
-        else:
-            export_svc.export_to_markdown(html, output_file)
-        click.echo(f"\n✓ CV généré : {output_file}")
-    except ImportError as e:
-        click.echo(f"\n✗ {e}", err=True)
-        sys.exit(1)
-    except Exception as e:
-        click.echo(f"\n✗ Erreur d'export : {e}", err=True)
-        sys.exit(1)
+    _export(html, fmt, output_file)
 
 
 @cli.command("save-config")
@@ -607,25 +605,27 @@ def save_config() -> None:
         filter_tags=filter_tags,
         selected_projects=[],
     )
-    config_path = CONFIGS_DIR_PATH + "/" + name + ".yaml"
-    write_yaml(config_path, config.to_dict())
-    click.echo(f"\n✓ Configuration '{name}' enregistrée.")
+    try:
+        config = ConfigService(CONFIGS_DIR_PATH).save_config(config)
+    except (OSError, ValueError) as e:
+        click.echo(f"\n✗ {e}", err=True)
+        sys.exit(1)
+    click.echo(f"\n✓ Configuration '{config.name}' enregistrée.")
 
 
 @cli.command("load-config")
 def load_config() -> None:
     """Charger une configuration enregistrée et générer un CV."""
-    configs = list_yaml_files(CONFIGS_DIR_PATH)
+    config_svc = ConfigService(CONFIGS_DIR_PATH)
+    configs = config_svc.list_configs()
+    for filename, error in config_svc.load_errors:
+        click.echo(f"  ⚠ Configuration ignorée ({filename}) : {error}", err=True)
     if not configs:
         click.echo("Aucune configuration enregistrée. Utilisez 'save-config' d'abord.")
         return
 
     click.echo("\n  Configurations enregistrées :")
-    cfg_names: List[str] = []
-    for i, cfg_path in enumerate(configs, 1):
-        cfg_data = read_yaml(cfg_path)
-        cfg = CVConfig.from_dict(cfg_data)
-        cfg_names.append(cfg.name)
+    for i, cfg in enumerate(configs, 1):
         tags = ", ".join(cfg.filter_tags) if cfg.filter_tags else "tous les projets"
         click.echo(f"  {i}. {cfg.name} (modèle : {cfg.template}, projets : {tags})")
 
@@ -637,30 +637,26 @@ def load_config() -> None:
             return
         try:
             idx = int(raw)
-            if 1 <= idx <= len(cfg_names):
+            if 1 <= idx <= len(configs):
                 break
         except ValueError:
             pass
         click.echo("  → Sélection invalide.", err=True)
 
-    chosen_name = cfg_names[idx - 1]
-    cfg_path = configs[idx - 1]
-    cfg_data = read_yaml(cfg_path)
-    cfg = CVConfig.from_dict(cfg_data)
-
+    cfg = configs[idx - 1]
     click.echo(f"\n  Chargement de la configuration : {cfg.name}")
 
     # Résoudre les projets depuis la configuration
-    service = ProjectService(PROJECTS_FILE)
-    all_projects = service.list_projects()
-    filter_svc = FilterService()
+    all_projects = ProjectService(PROJECTS_FILE).list_projects()
+    builder = CVBuilder()
+    for title in builder.missing_projects(all_projects, cfg):
+        click.echo(f"  ⚠ Projet introuvable dans la bibliothèque : {title}", err=True)
 
-    if cfg.filter_tags:
-        selected = filter_svc.filter_by_tags(all_projects, cfg.filter_tags)
-    elif cfg.selected_projects:
-        selected = [p for p in all_projects if p.title in cfg.selected_projects]
-    else:
-        selected = all_projects
+    try:
+        selected = builder.select_projects(all_projects, cfg)
+    except ValueError as e:
+        click.echo(f"\n✗ {e}", err=True)
+        sys.exit(1)
 
     if not selected:
         click.echo("Aucun projet ne correspond à cette configuration.")
@@ -680,43 +676,15 @@ def load_config() -> None:
 
     output_file = _prompt_optional("  Nom du fichier de sortie", f"cv_{cfg.template}")
 
-    template_svc = TemplateService(TEMPLATES_DIR_PATH)
-    export_svc = ExportService()
+    personal, selected = builder.apply_content(_load_personal(), selected, cfg)
 
     try:
-        personal_data = read_yaml(PERSONAL_FILE)
-        personal = PersonalInfo.from_dict(personal_data)
-    except FileNotFoundError:
-        click.echo(
-            "\n✗ Informations personnelles introuvables. Modifiez d'abord data/personal.yaml.", err=True
-        )
-        sys.exit(1)
-
-    personal, selected = filter_svc.apply_content_filters(personal, selected, cfg)
-
-    try:
-        html = template_svc.render(cfg.template, personal, selected)
+        html = TemplateService(TEMPLATES_DIR_PATH).render(cfg.template, personal, selected)
     except Exception as e:
         click.echo(f"\n✗ Erreur de modèle : {e}", err=True)
         sys.exit(1)
 
-    if fmt == "pdf" and not output_file.endswith(".pdf"):
-        output_file += ".pdf"
-    elif fmt == "markdown" and not output_file.endswith(".md"):
-        output_file += ".md"
-
-    try:
-        if fmt == "pdf":
-            export_svc.export_to_pdf(html, output_file)
-        else:
-            export_svc.export_to_markdown(html, output_file)
-        click.echo(f"\n✓ CV généré : {output_file}")
-    except ImportError as e:
-        click.echo(f"\n✗ {e}", err=True)
-        sys.exit(1)
-    except Exception as e:
-        click.echo(f"\n✗ Erreur d'export : {e}", err=True)
-        sys.exit(1)
+    _export(html, fmt, output_file)
 
 
 # ─── Gestion des expériences ─────────────────────────────────────────────────
