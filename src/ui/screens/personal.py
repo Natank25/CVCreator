@@ -23,6 +23,8 @@ from PyQt6.QtWidgets import (
 from src.models.personal import PersonalInfo
 from src.paths import PERSONAL_FILE
 from src.services.personal_service import PersonalService
+from src.ui.widgets.entity_table import apply_table_style
+from src.ui.widgets.form_style import style_form_labels
 
 
 class PersonalScreen(QWidget):
@@ -48,8 +50,13 @@ class PersonalScreen(QWidget):
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll_widget = QWidget()
-        form_layout = QFormLayout(scroll_widget)
-        form_layout.setSpacing(14)
+        scroll_layout = QVBoxLayout(scroll_widget)
+        scroll_layout.setContentsMargins(0, 0, 12, 0)
+        form_layout = QFormLayout()
+        form_layout.setHorizontalSpacing(20)
+        form_layout.setVerticalSpacing(14)
+        scroll_layout.addLayout(form_layout)
+        scroll_layout.addStretch()
 
         self._name_input = QLineEdit()
         self._name_input.setPlaceholderText("Prénom Nom")
@@ -101,7 +108,7 @@ class PersonalScreen(QWidget):
         self._skill_sections_table.horizontalHeader().setSectionResizeMode(
             1, QHeaderView.ResizeMode.Stretch
         )
-        self._skill_sections_table.verticalHeader().hide()
+        apply_table_style(self._skill_sections_table)
         self._skill_sections_table.setSelectionBehavior(
             QAbstractItemView.SelectionBehavior.SelectRows
         )
@@ -109,6 +116,9 @@ class PersonalScreen(QWidget):
             QAbstractItemView.SelectionMode.SingleSelection
         )
         self._skill_sections_table.setMinimumHeight(120)
+        self._skill_sections_table.setSizeAdjustPolicy(
+            QAbstractItemView.SizeAdjustPolicy.AdjustToContents
+        )
         skills_layout.addWidget(self._skill_sections_table)
 
         skill_buttons_layout = QHBoxLayout()
@@ -123,6 +133,8 @@ class PersonalScreen(QWidget):
         skill_buttons_layout.addStretch()
         skills_layout.addLayout(skill_buttons_layout)
         form_layout.addRow("Compétences:", skills_widget)
+
+        style_form_labels(form_layout, self._name_input)
 
         scroll.setWidget(scroll_widget)
         layout.addWidget(scroll)

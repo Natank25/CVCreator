@@ -10,6 +10,7 @@ from PyQt6.QtWidgets import (
     QLabel,
     QLineEdit,
     QPushButton,
+    QSizePolicy,
     QVBoxLayout,
     QWidget,
 )
@@ -66,6 +67,8 @@ class TagInputWidget(QWidget):
     def __init__(self, existing_tags: List[str] | None = None, parent=None):
         super().__init__(parent)
         self.setObjectName("tagInput")
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
         self._existing_tags = existing_tags or []
         self._tags: List[str] = []
         self._chip_widgets: List[_TagChip] = []

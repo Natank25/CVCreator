@@ -44,6 +44,7 @@ from src.ui.widgets.entity_table import (
     ServiceStorage,
     apply_table_style,
 )
+from src.ui.widgets.form_style import style_form_labels
 from src.ui.widgets.window_sizing import set_default_window_size
 from src.utils.dates import validate_date_format
 
@@ -421,6 +422,7 @@ class ConfigEditDialog(QDialog):
         date_layout.addWidget(self._date_end_input, 1)
         form_layout.addRow("Période:", date_layout)
 
+        style_form_labels(form_layout, self._name_input)
         scroll.setWidget(scroll_widget)
         layout.addWidget(scroll)
 

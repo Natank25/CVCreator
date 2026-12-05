@@ -19,6 +19,7 @@ from PyQt6.QtWidgets import (
 )
 
 from src.models.project import Project
+from src.ui.widgets.form_style import style_form_labels
 from src.ui.widgets.tag_input import TagInputWidget
 from src.ui.widgets.window_sizing import set_default_window_size
 from src.utils.dates import validate_date_format
@@ -65,7 +66,7 @@ class ProjectFormDialog(QDialog):
         # Description
         self._desc_input = QTextEdit()
         self._desc_input.setPlaceholderText("Description du projet...")
-        self._desc_input.setMaximumHeight(100)
+        self._desc_input.setMinimumHeight(100)
         form_layout.addRow("Description *:", self._desc_input)
 
         self._member_count_input = QLineEdit()
@@ -118,6 +119,7 @@ class ProjectFormDialog(QDialog):
         type_layout.addWidget(self._type_academic)
         form_layout.addRow("Type:", type_layout)
 
+        style_form_labels(form_layout, self._title_input)
         scroll.setWidget(scroll_widget)
         layout.addWidget(scroll)
 

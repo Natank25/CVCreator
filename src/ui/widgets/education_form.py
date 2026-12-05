@@ -15,6 +15,7 @@ from PyQt6.QtWidgets import (
 )
 
 from src.models.personal import Education
+from src.ui.widgets.form_style import style_form_labels
 from src.ui.widgets.window_sizing import set_default_window_size
 from src.utils.dates import validate_date_format
 
@@ -70,6 +71,7 @@ class EducationFormDialog(QDialog):
         self._desc_input.setMaximumHeight(80)
         form_layout.addRow("Description:", self._desc_input)
 
+        style_form_labels(form_layout, self._institution_input)
         scroll.setWidget(scroll_widget)
         layout.addWidget(scroll)
 
