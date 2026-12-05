@@ -4,7 +4,7 @@ from dataclasses import replace
 from typing import List
 
 from PyQt6.QtCore import Qt, QThread, QTimer, pyqtSignal
-from PyQt6.QtGui import QFont, QPainter, QPixmap
+from PyQt6.QtGui import QColor, QFont, QPainter, QPixmap
 from PyQt6.QtWidgets import (
     QApplication,
     QCheckBox,
@@ -12,6 +12,7 @@ from PyQt6.QtWidgets import (
     QDialog,
     QDialogButtonBox,
     QFileDialog,
+    QFormLayout,
     QFrame,
     QGridLayout,
     QHBoxLayout,
@@ -35,13 +36,19 @@ from src.services.filter_service import FilterService
 from src.services.personal_service import PersonalService
 from src.services.project_service import ProjectService
 from src.services.template_service import TemplateService
+from src.ui.widgets.form_style import style_form_labels
 from src.ui.widgets.window_sizing import set_default_window_size
 
 # Debounce interval (ms)
 PREVIEW_DEBOUNCE_MS = 300
 # Left config panel width constraints
-CONFIG_PANEL_MIN_WIDTH = 300
-CONFIG_PANEL_MAX_WIDTH = 400
+CONFIG_PANEL_MIN_WIDTH = 320
+CONFIG_PANEL_MAX_WIDTH = 360
+# Preview layout: padding around the pages, gap between pages, widest page display
+PREVIEW_MARGIN = 24
+PREVIEW_PAGE_SPACING = 24
+PREVIEW_MAX_PAGE_WIDTH = 900
+PREVIEW_BACKGROUND = "#11111b"
 
 
 class ExportWorker(QThread):
@@ -125,80 +132,68 @@ class GenerateScreen(QWidget):
             self._worker.wait()
 
     def _setup_ui(self) -> None:
-        """Set up the screen UI with split-pane: config on left, preview on right."""
+        """Set up the screen UI: configuration card on the left, live preview on the right."""
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(0)
+        layout.setContentsMargins(24, 24, 24, 24)
+        layout.setSpacing(16)
 
-        # Title bar
         title = QLabel("Générer un CV")
         title.setObjectName("section_title")
-        title.setFixedHeight(44)
-        title.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
-        title.setStyleSheet("padding-left: 24px;")
         layout.addWidget(title)
 
-        # Main horizontal layout: left = config panel, right = preview panel
         main_layout = QHBoxLayout()
         main_layout.setContentsMargins(0, 0, 0, 0)
-        main_layout.setSpacing(0)
-        layout.addLayout(main_layout)
+        main_layout.setSpacing(16)
+        layout.addLayout(main_layout, 1)
 
-        # --- Left panel: configuration ---
-        left_panel = QWidget()
+        # --- Left panel: configuration card ---
+        left_panel = QFrame()
+        left_panel.setObjectName("card")
         left_layout = QVBoxLayout(left_panel)
-        left_layout.setContentsMargins(24, 16, 16, 16)
+        left_layout.setContentsMargins(16, 16, 16, 16)
         left_layout.setSpacing(12)
 
-        # Template and format selection
-        cfg_title = QLabel("Configuration")
-        cfg_title.setObjectName("section_subtitle")
-        cfg_title.setStyleSheet("font-weight: bold; font-size: 14px; margin-bottom: 4px;")
-        left_layout.addWidget(cfg_title)
+        left_layout.addWidget(self._card_title("CONFIGURATION"))
 
-        options_layout = QHBoxLayout()
-        options_layout.setSpacing(12)
+        options_layout = QFormLayout()
+        options_layout.setHorizontalSpacing(12)
+        options_layout.setVerticalSpacing(8)
+        options_layout.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
+        options_layout.setLabelAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
 
-        self._template_label = QLabel("Modèle:")
-        options_layout.addWidget(self._template_label)
-
+        self._template_label = QLabel("Modèle")
         self._template_combo = QComboBox()
         self._load_templates()
         self._template_combo.currentIndexChanged.connect(self._schedule_preview_update)
-        options_layout.addWidget(self._template_combo)
+        options_layout.addRow(self._template_label, self._template_combo)
 
-        options_layout.addSpacing(24)
-
-        self._format_label = QLabel("Format:")
-        options_layout.addWidget(self._format_label)
-
+        self._format_label = QLabel("Format")
         self._format_combo = QComboBox()
         self._format_combo.addItem("PDF", "pdf")
         self._format_combo.addItem("Markdown", "markdown")
         self._format_combo.currentIndexChanged.connect(self._schedule_preview_update)
-        options_layout.addWidget(self._format_combo)
+        options_layout.addRow(self._format_label, self._format_combo)
 
-        options_layout.addStretch()
+        self._saved_config_combo = QComboBox()
+        self._saved_config_combo.setSizeAdjustPolicy(
+            QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
+        )
+        self._saved_config_combo.setMinimumContentsLength(12)
+        self._saved_config_combo.currentIndexChanged.connect(self._on_saved_config_selected)
+        options_layout.addRow(QLabel("Config."), self._saved_config_combo)
+        style_form_labels(options_layout, self._template_combo)
         left_layout.addLayout(options_layout)
 
-        saved_config_layout = QHBoxLayout()
-        saved_config_layout.addWidget(QLabel("Configuration enregistrée:"))
-        self._saved_config_combo = QComboBox()
-        self._saved_config_combo.currentIndexChanged.connect(self._on_saved_config_selected)
-        saved_config_layout.addWidget(self._saved_config_combo, 1)
-        left_layout.addLayout(saved_config_layout)
-
-        # Separator
-        sep = QFrame()
-        sep.setFrameShape(QFrame.Shape.HLine)
-        sep.setFrameShadow(QFrame.Shadow.Sunken)
-        left_layout.addWidget(sep)
+        left_layout.addWidget(self._card_separator())
 
         # Project selection controls
-        proj_title = QLabel("Projets")
-        proj_title.setObjectName("section_subtitle")
-        proj_title.setStyleSheet("font-weight: bold; font-size: 14px; margin-bottom: 4px;")
-        left_layout.addWidget(proj_title)
+        proj_header = QHBoxLayout()
+        proj_header.addWidget(self._card_title("PROJETS"))
+        proj_header.addStretch()
+        self._project_count_label = QLabel("")
+        self._project_count_label.setObjectName("section_hint")
+        proj_header.addWidget(self._project_count_label)
+        left_layout.addLayout(proj_header)
 
         sel_layout = QGridLayout()
         sel_layout.setSpacing(8)
@@ -238,59 +233,51 @@ class GenerateScreen(QWidget):
         scroll.setWidgetResizable(True)
         scroll_widget = QWidget()
         self._project_layout = QVBoxLayout(scroll_widget)
-        self._project_layout.setContentsMargins(8, 8, 8, 8)
-        self._project_layout.setSpacing(6)
+        self._project_layout.setContentsMargins(0, 4, 0, 4)
+        self._project_layout.setSpacing(2)
+        self._project_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
         scroll.setWidget(scroll_widget)
-        left_layout.addWidget(scroll)
+        left_layout.addWidget(scroll, 1)
 
-        # Separator
-        sep2 = QFrame()
-        sep2.setFrameShape(QFrame.Shape.HLine)
-        sep2.setFrameShadow(QFrame.Shadow.Sunken)
-        left_layout.addWidget(sep2)
+        left_layout.addWidget(self._card_separator())
 
         # Generate button
-        btn_layout = QHBoxLayout()
-        btn_layout.addStretch()
-        self._generate_btn = QPushButton("📄  Générer le CV")
+        self._generate_btn = QPushButton("Générer le CV")
         self._generate_btn.setObjectName("primary")
+        self._generate_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._generate_btn.clicked.connect(self._on_generate)
-        btn_layout.addWidget(self._generate_btn)
-        left_layout.addLayout(btn_layout)
+        left_layout.addWidget(self._generate_btn)
 
         # Status label
         self._status_label = QLabel("")
         self._status_label.setObjectName("status")
+        self._status_label.setWordWrap(True)
         left_layout.addWidget(self._status_label)
-        left_layout.addStretch()
 
         left_panel.setMinimumWidth(CONFIG_PANEL_MIN_WIDTH)
         left_panel.setMaximumWidth(CONFIG_PANEL_MAX_WIDTH)
-        left_panel.setSizePolicy(QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Expanding)
+        left_panel.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Expanding)
         main_layout.addWidget(left_panel, 0)
 
-        # --- Right panel: live preview ---
-        right_panel = QWidget()
-        right_layout = QVBoxLayout(right_panel)
-        right_layout.setContentsMargins(0, 0, 0, 0)
-        right_layout.setSpacing(0)
+        # --- Right panel: live preview (scrollable, pages fit to width) ---
+        self._preview_scroll = QScrollArea()
+        self._preview_scroll.setObjectName("preview_scroll")
+        self._preview_scroll.setWidgetResizable(True)
+        self._preview_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
 
-        # Container for PDF preview
         self._preview_container = QWidget()
         container_layout = QVBoxLayout(self._preview_container)
-        container_layout.setContentsMargins(0, 0, 0, 0)
+        container_layout.setContentsMargins(PREVIEW_MARGIN, PREVIEW_MARGIN, PREVIEW_MARGIN, PREVIEW_MARGIN)
         container_layout.setSpacing(0)
 
-        # Label that holds the PDF-as-image, top-aligned
         self._preview_label = QLabel()
         self._preview_label.setAlignment(Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop)
-        self._preview_label.setMinimumSize(400, 300)
+        self._preview_label.setWordWrap(True)
         container_layout.addWidget(self._preview_label, 1)
 
-        right_layout.addWidget(self._preview_container)
-
-        right_panel.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
-        main_layout.addWidget(right_panel, 1)
+        self._preview_scroll.setWidget(self._preview_container)
+        self._preview_scroll.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+        main_layout.addWidget(self._preview_scroll, 1)
 
         # Debounced preview update timer
         self._preview_timer = QTimer(self)
@@ -395,11 +382,11 @@ class GenerateScreen(QWidget):
             self._show_preview_error("Aucune page dans le PDF.")
             return
 
-        spacing = 40  # px between pages
+        spacing = PREVIEW_PAGE_SPACING
         total_height = sum(p.height() for p in page_pixmaps) + spacing * (len(page_pixmaps) - 1)
         max_width = max(p.width() for p in page_pixmaps)
         combined = QPixmap(max_width, total_height)
-        combined.fill(Qt.GlobalColor.white)
+        combined.fill(QColor(PREVIEW_BACKGROUND))
         painter = QPainter(combined)
         y_offset = 0
         for pm in page_pixmaps:
@@ -408,20 +395,20 @@ class GenerateScreen(QWidget):
         painter.end()
 
         self._preview_pixmap = combined
-        self._preview_label.setStyleSheet("")
+        self._preview_label.setObjectName("")
+        self._preview_label.setStyleSheet("background-color: transparent;")
         self._rescale_preview()
 
     def _rescale_preview(self) -> None:
-        """Fit the cached preview pixmap into the preview area (keeps aspect ratio)."""
+        """Fit the cached preview pages to the preview width; taller content scrolls."""
         if self._preview_label is None or self._preview_pixmap is None:
             return
-        container = self._preview_container
-        avail_w = max(container.width(), 100)
-        avail_h = max(container.height(), 100)
-        scaled = self._preview_pixmap.scaled(
-            avail_w, avail_h,
-            Qt.AspectRatioMode.KeepAspectRatio,
-            Qt.TransformationMode.SmoothTransformation,
+        viewport_w = self._preview_scroll.viewport().width()
+        scrollbar_w = self._preview_scroll.verticalScrollBar().sizeHint().width()
+        avail_w = viewport_w - 2 * PREVIEW_MARGIN - scrollbar_w
+        target_w = max(200, min(avail_w, PREVIEW_MAX_PAGE_WIDTH, self._preview_pixmap.width()))
+        scaled = self._preview_pixmap.scaledToWidth(
+            target_w, Qt.TransformationMode.SmoothTransformation
         )
         self._preview_label.setPixmap(scaled)
 
@@ -431,26 +418,36 @@ class GenerateScreen(QWidget):
             return
         self._preview_request_id += 1  # Discard any render still in flight
         self._preview_pixmap = None
-        self._preview_label.setText(message)
-        self._preview_label.setStyleSheet(
-            "color: #888; font-size: 16px;"
-        )
-        self._preview_label.setAlignment(
-            Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop
-        )
+        self._show_preview_text(message, "preview_message")
 
     def _show_preview_error(self, message: str) -> None:
         """Show an error message in the preview panel."""
         if self._preview_label is None:
             return
         self._preview_pixmap = None
-        self._preview_label.setText(f"⚠️ {message}")
-        self._preview_label.setStyleSheet(
-            "color: #e74c3c; font-size: 16px;"
-        )
-        self._preview_label.setAlignment(
-            Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop
-        )
+        self._show_preview_text(f"⚠️ {message}", "preview_error")
+
+    def _show_preview_text(self, message: str, object_name: str) -> None:
+        """Replace the preview pages with a themed message."""
+        self._preview_label.clear()
+        self._preview_label.setText(message)
+        self._preview_label.setStyleSheet("")
+        self._preview_label.setObjectName(object_name)
+        self._preview_label.style().unpolish(self._preview_label)
+        self._preview_label.style().polish(self._preview_label)
+
+    @staticmethod
+    def _card_title(text: str) -> QLabel:
+        label = QLabel(text)
+        label.setObjectName("card_title")
+        return label
+
+    @staticmethod
+    def _card_separator() -> QFrame:
+        separator = QFrame()
+        separator.setObjectName("card_separator")
+        separator.setFrameShape(QFrame.Shape.NoFrame)
+        return separator
 
     def refresh(self) -> None:
         """Reload projects and rebuild checkbox list."""
@@ -474,15 +471,24 @@ class GenerateScreen(QWidget):
 
         if not projects:
             label = QLabel("Aucun projet trouvé. Ajoutez des projets d'abord.")
+            label.setWordWrap(True)
             self._project_layout.addWidget(label)
+            self._update_project_count()
             return
 
         for project in projects:
             cb = QCheckBox(project.title)
             cb.setChecked(True)  # Default: all selected
             cb.stateChanged.connect(self._schedule_preview_update)
+            cb.stateChanged.connect(self._update_project_count)
             self._project_layout.addWidget(cb)
             self._checkboxes.append(cb)
+        self._update_project_count()
+
+    def _update_project_count(self) -> None:
+        """Show how many of the displayed projects are selected."""
+        selected = sum(cb.isChecked() for cb in self._checkboxes)
+        self._project_count_label.setText(f"{selected} / {len(self._checkboxes)} sélectionnés")
 
     def _load_templates(self) -> None:
         """Load available templates into the combo box."""
