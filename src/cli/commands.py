@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import glob
+import os
 import sys
-from typing import List, Optional
+from contextlib import contextmanager
+from typing import Iterator, List, Optional
 
 import click
 import yaml
@@ -231,12 +234,79 @@ def _save_personal(personal: PersonalInfo) -> None:
     PersonalService(PERSONAL_FILE).save(personal)
 
 
+_EXTENSIONS = {"pdf": ".pdf", "markdown": ".md"}
+
+
+def _with_extension(output_file: str, fmt: str) -> str:
+    """Ajouter l'extension du format au nom de fichier si elle manque."""
+    ext = _EXTENSIONS[fmt]
+    return output_file if output_file.endswith(ext) else output_file + ext
+
+
+def _complete_paths(text: str, ext: str) -> List[str]:
+    """Chemins existants commençant par ``text`` : dossiers et fichiers ``ext``."""
+    matches = []
+    for path in sorted(glob.glob(glob.escape(os.path.expanduser(text)) + "*")):
+        if os.path.isdir(path):
+            matches.append(path + os.sep)
+        elif path.endswith(ext):
+            matches.append(path)
+    return matches
+
+
+@contextmanager
+def _path_completion(ext: str) -> Iterator[None]:
+    """Activer la complétion par tabulation des chemins pendant une saisie."""
+    try:
+        import readline
+    except ImportError:  # pas de readline (ex. Windows) : saisie sans complétion
+        yield
+        return
+
+    previous_completer = readline.get_completer()
+    previous_delims = readline.get_completer_delims()
+    cache: List[str] = []
+
+    def completer(text: str, state: int) -> Optional[str]:
+        if state == 0:
+            cache[:] = _complete_paths(text, ext)
+        return cache[state] if state < len(cache) else None
+
+    readline.set_completer(completer)
+    readline.set_completer_delims("\t\n")
+    if "libedit" in (readline.__doc__ or ""):
+        readline.parse_and_bind("bind ^I rl_complete")
+    else:
+        readline.parse_and_bind("tab: complete")
+    try:
+        yield
+    finally:
+        readline.set_completer(previous_completer)
+        readline.set_completer_delims(previous_delims)
+
+
+def _prompt_output_file(fmt: str, default: str) -> str:
+    """Demander le fichier de sortie (avec complétion) et confirmer l'écrasement."""
+    while True:
+        with _path_completion(_EXTENSIONS[fmt]):
+            raw = _prompt_optional("  Nom du fichier de sortie (Tab pour compléter)", default)
+        path = os.path.expanduser(raw or default)
+        if os.path.isdir(path) or not os.path.basename(path):
+            click.echo(f"  → « {path} » est un dossier. Choisissez un nom de fichier.", err=True)
+            continue
+        output_file = _with_extension(path, fmt)
+        if os.path.isdir(output_file):
+            click.echo(f"  → « {output_file} » est un dossier. Choisissez un nom de fichier.", err=True)
+            continue
+        if not os.path.exists(output_file):
+            return output_file
+        if click.confirm(f"  Le fichier « {output_file} » existe déjà. L'écraser ?", default=False):
+            return output_file
+
+
 def _export(html: str, fmt: str, output_file: str) -> None:
     """Exporter le HTML rendu au format demandé et quitter en cas d'erreur."""
-    if fmt == "pdf" and not output_file.endswith(".pdf"):
-        output_file += ".pdf"
-    elif fmt == "markdown" and not output_file.endswith(".md"):
-        output_file += ".md"
+    output_file = _with_extension(output_file, fmt)
 
     export_svc = ExportService(base_url=TEMPLATES_DIR_PATH)
     try:
@@ -637,7 +707,7 @@ def generate_cv(config_name: Optional[str]) -> None:
             break
         click.echo("  → Choix invalide. Entrez 1 ou 2.", err=True)
 
-    output_file = _prompt_optional("  Nom du fichier de sortie", f"cv_{template_name}")
+    output_file = _prompt_output_file(fmt, f"cv_{template_name}")
 
     # Rendu et export
     personal = _load_personal()
@@ -766,7 +836,7 @@ def _generate_from_config(cfg: CVConfig) -> None:
             break
         click.echo("  → Choix invalide.", err=True)
 
-    output_file = _prompt_optional("  Nom du fichier de sortie", f"cv_{cfg.template}")
+    output_file = _prompt_output_file(fmt, f"cv_{cfg.template}")
 
     personal, selected = builder.apply_content(_load_personal(), selected, cfg)
 
