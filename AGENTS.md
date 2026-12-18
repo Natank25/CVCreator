@@ -14,6 +14,7 @@ CVCreator is a local Python application for managing CV data and generating CVs.
 - `src/utils/`: shared file I/O, date, and validation helpers.
 - `src/ui/`: PyQt6 application, screens, widgets, and theme.
 - `data/` and `configs/`: user/project data and saved configurations.
+- `default_cvs.yaml`: saved configurations built by `generate-all` and published by CI (workflow artifact and `cv-latest` release).
 - `templates/`: Jinja2 HTML CV templates.
 - `docs/`: user guides and focused LLM references.
 - `tests/`: unittest/pytest suite; run with `QT_QPA_PLATFORM=offscreen venv/bin/pytest -q` and lint with `venv/bin/ruff check .`.

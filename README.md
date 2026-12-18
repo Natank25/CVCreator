@@ -22,7 +22,7 @@ venv/bin/pip install -r requirements.txt        # or requirements-dev.txt for te
 
 ```bash
 venv/bin/python main.py          # GUI
-venv/bin/python main.py --cli --help   # CLI commands (generate-cv, load-config, add-project, ...)
+venv/bin/python main.py --cli --help   # CLI commands (generate-cv, generate-all, load-config, ...)
 ```
 
 ## Data layout
@@ -54,6 +54,25 @@ checked by the schemas.
    and per-config description overrides replace project descriptions.
 
 The GUI and CLI share this logic (`src/services/cv_builder.py`), so both produce the same CV.
+
+## Default CVs and GitHub releases
+
+`default_cvs.yaml` lists the CVs to publish, each built from a saved configuration
+(for example a general CV and a software-engineering one):
+
+```yaml
+cvs:
+  - config: ATS                      # saved config name (case-insensitive)
+    output: CV_Pereira_Natan         # file name without extension (default: config name)
+    formats: [pdf]                   # pdf and/or markdown (default: [pdf])
+```
+
+Build them all locally with `venv/bin/python main.py --cli generate-all` (written to
+`output/`; `-d` picks another folder, `-m` another list). The CI workflow builds the same
+CVs on every run and uploads them as the `cvs` workflow artifact; pushes to `main` also
+replace the assets of the `cv-latest` GitHub release, so
+`https://github.com/<owner>/<repo>/releases/download/cv-latest/<output>.pdf` always
+serves the latest version.
 
 ## Development
 
