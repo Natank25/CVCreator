@@ -282,7 +282,7 @@ def _select_experience_index(personal: PersonalInfo) -> Optional[int]:
 
 # ─── Commandes ───────────────────────────────────────────────────────────────
 
-@click.group()
+@click.group(context_settings={"help_option_names": ["-h", "--help"]})
 def cli() -> None:
     """CVCreator — générez des CV personnalisés à partir de votre bibliothèque de projets."""
     pass
