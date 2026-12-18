@@ -156,6 +156,13 @@ class FilterService:
                 for project in projects
             ]
 
+        detailed = {title.strip().casefold() for title in config.detailed_projects}
+        projects = [
+            project if project.title.strip().casefold() in detailed
+            else replace(project, highlights=[])
+            for project in projects
+        ]
+
         return personal, projects
 
 

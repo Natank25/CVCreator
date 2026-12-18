@@ -132,6 +132,11 @@
             font-size: 9pt;
             margin-top: 1.5mm;
         }
+        .highlights {
+            color: #46575e;
+            font-size: 9pt;
+            margin: 1mm 0 0 4.5mm;
+        }
         .technologies,
         .project-links {
             color: #61747b;
@@ -276,6 +281,13 @@
                     </div>
                     {% if project.description %}
                     <p>{{ project.description }}</p>
+                    {% endif %}
+                    {% if project.highlights %}
+                    <ul class="highlights">
+                        {% for highlight in project.highlights %}
+                        <li>{{ highlight }}</li>
+                        {% endfor %}
+                    </ul>
                     {% endif %}
                     {% if project.technologies %}
                     <div class="technologies">{{ project.technologies | join(' · ') }}</div>

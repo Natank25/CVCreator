@@ -107,6 +107,7 @@ class ProjectService:
 
         project.tags = validate_tags(project.tags)
         project.technologies = validate_technologies(project.technologies)
+        project.highlights = _clean_highlights(project.highlights)
 
         projects = self._load_projects()
         projects.append(project)
@@ -140,6 +141,9 @@ class ProjectService:
             if desc_error:
                 raise ValueError(desc_error)
             target.description = kwargs["description"]
+
+        if "highlights" in kwargs:
+            target.highlights = _clean_highlights(kwargs["highlights"])
 
         if "technologies" in kwargs:
             target.technologies = validate_technologies(kwargs["technologies"])
@@ -191,3 +195,8 @@ class ProjectService:
 
         self._save_projects(new_projects)
         return True
+
+
+def _clean_highlights(highlights: List[str]) -> List[str]:
+    """Strip each highlight and drop empty ones."""
+    return [line.strip() for line in highlights if line and line.strip()]

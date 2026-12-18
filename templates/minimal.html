@@ -81,6 +81,11 @@
             font-size: 0.9em;
             color: #555;
         }
+        .project .highlights {
+            font-size: 0.9em;
+            color: #555;
+            margin: 4px 0 0 20px;
+        }
         .project .technologies {
             margin-top: 5px;
         }
@@ -200,6 +205,13 @@
                 {% if project.member_count %}{% if project.start_date %} · {% endif %}{{ project.member_count }} membre{% if project.member_count != 1 %}s{% endif %}{% endif %}
             </div>
             <p>{{ project.description }}</p>
+            {% if project.highlights %}
+            <ul class="highlights">
+                {% for highlight in project.highlights %}
+                <li>{{ highlight }}</li>
+                {% endfor %}
+            </ul>
+            {% endif %}
             {% if project.technologies %}
             <div class="technologies">
                 {% for tech in project.technologies %}

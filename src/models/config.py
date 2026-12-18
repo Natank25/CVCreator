@@ -19,6 +19,8 @@ class CVConfig:
     selected_technologies: List[str] = field(default_factory=list)
     date_range: Optional[Dict[str, str]] = None
     project_descriptions: Dict[str, str] = field(default_factory=dict)
+    # Projects that show their highlights; all others have them hidden.
+    detailed_projects: List[str] = field(default_factory=list)
 
     def to_dict(self) -> Dict[str, object]:
         """Convert to dictionary for serialization."""
@@ -31,6 +33,7 @@ class CVConfig:
             "selected_skills": self.selected_skills,
             "selected_technologies": self.selected_technologies,
             "project_descriptions": self.project_descriptions,
+            "detailed_projects": self.detailed_projects,
         }
         if self.date_range:
             result["date_range"] = self.date_range
@@ -51,6 +54,7 @@ class CVConfig:
             project_descriptions=_parse_project_descriptions(
                 data.get("project_descriptions")
             ),
+            detailed_projects=to_str_list(data.get("detailed_projects")),
         )
 
 

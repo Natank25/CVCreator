@@ -19,16 +19,21 @@ class Project:
     links: Dict[str, str] = field(default_factory=dict)
     project_type: str = ""  # e.g. "personal", "academic"
     member_count: Optional[int] = None
+    highlights: List[str] = field(default_factory=list)  # optional bullet points
 
     def to_dict(self) -> Dict[str, object]:
         """Convert the project to a dictionary for serialization."""
         result: Dict[str, object] = {
             "title": self.title,
             "description": self.description,
+        }
+        if self.highlights:
+            result["highlights"] = self.highlights
+        result.update({
             "technologies": self.technologies,
             "tags": self.tags,
             "start_date": self.start_date,
-        }
+        })
         if self.end_date is not None:
             result["end_date"] = self.end_date
         if self.links:
@@ -45,6 +50,7 @@ class Project:
         return cls(
             title=str(require(data, "title", "Project")),
             description=str(require(data, "description", "Project")),
+            highlights=to_str_list(data.get("highlights")),
             technologies=to_str_list(data.get("technologies")),
             tags=to_str_list(data.get("tags")),
             start_date=to_date_str(data.get("start_date")),

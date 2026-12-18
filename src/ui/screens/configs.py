@@ -396,6 +396,12 @@ class ConfigEditDialog(QDialog):
                 if tag.strip()
             }
         )
+        self._detailed_input = self._build_checklist(
+            project_titles, self._config.detailed_projects
+        )
+        self._detailed_input.setToolTip(
+            "Projets affichés avec leurs points clés. Non cochés : points clés masqués."
+        )
         self._tags_input = self._build_checklist(
             project_tags, [tag.lower() for tag in self._config.filter_tags]
         )
@@ -407,6 +413,7 @@ class ConfigEditDialog(QDialog):
         selections.addTab(self._skills_tree, "Compétences")
         selections.addTab(self._technologies_tree, "Technologies projet")
         selections.addTab(self._project_descriptions, "Descriptions")
+        selections.addTab(self._detailed_input, "Points clés")
         form_layout.addRow("Sélections:", selections)
 
         # Date range
@@ -490,6 +497,7 @@ class ConfigEditDialog(QDialog):
             selected_technologies=self._checked_technologies(),
             date_range=date_range,
             project_descriptions=dict(self._project_description_overrides),
+            detailed_projects=self._checked_values(self._detailed_input),
         )
         self.accept()
 

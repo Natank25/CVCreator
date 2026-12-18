@@ -16,7 +16,8 @@ The title and description are required. A project title must also be unique (tit
 | Field | Required? | Guidance |
 |---|---|---|
 | **Titre** | Yes | Use a short, recognizable project name. Choose it carefully: changing the title in the edit form is not currently saved. |
-| **Description** | Yes | Summarize what the project does, your contribution, and a concrete result where possible. If you worked in a team, make your own role clear here. |
+| **Description** | Yes | Summarize what the project is in one sentence. It is always shown on the CV. |
+| **Points clés** | No | One bullet point per line: your role, what you built, and a concrete result where possible. If you worked in a team, make your own role clear here. A configuration shows points clés only for the projects checked in its **Points clés** tab (configuration editor); unchecked projects appear without them. |
 | **Nombre de membres** | No | Enter the positive total number of people on the project team, including yourself, when known. Leave blank if unknown. |
 | **Technologies** | No | Enter tools, languages, and frameworks separated by commas, for example `Python, Flask, PostgreSQL`. Keep the list relevant to the project. |
 | **Étiquettes** | No | Add one category at a time in the tag field and press Enter. Existing tags are suggested as you type; tags are saved in lowercase. Reuse consistent tags (for example `web`, `devops`, or `game`) to make projects easier to find and filter. |
@@ -30,8 +31,8 @@ Dates are checked for their format, but the form does not check whether the end 
 
 ## 3. Writing a Useful CV Description
 
-- Start with an action and explain the purpose: what did you build, improve, or investigate?
-- Mention the part you personally handled, especially for group or academic work.
+- Keep the description to one sentence explaining the purpose: what is the project?
+- In the points clés, start each line with an action and mention the part you personally handled, especially for group or academic work.
 - Include a result, scale, or technical challenge when you can; avoid claims you cannot support.
 - Keep the description concise and specific. Put technologies in the **Technologies** field rather than listing them without context in the description.
 - Add only tags that help distinguish the project or match the kinds of roles you want to target. Reuse existing spellings where possible.
@@ -45,7 +46,10 @@ The application stores the project library in `data/projects.yaml`. This page is
 ```yaml
 projects:
   - title: Inventory Dashboard
-    description: Built a dashboard to track stock levels and flag items that need replenishment.
+    description: Dashboard to track stock levels and flag items that need replenishment.
+    highlights:
+      - Designed the PostgreSQL schema and the Flask REST API
+      - Built the replenishment alerts used by 3 store managers
     technologies:
       - Python
       - Flask

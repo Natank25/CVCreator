@@ -64,7 +64,8 @@ Keys that may be present (check with `{% if %}` before accessing):
 | Attribute | Type | Description |
 |---|---|---|
 | `project.title` | `str` | Project name |
-| `project.description` | `str` | Project description |
+| `project.description` | `str` | Short project summary |
+| `project.highlights` | `list[str]` | Bullet points (may be empty; the config decides which projects keep them) |
 | `project.technologies` | `list[str]` | Technologies used |
 | `project.tags` | `list[str]` | Tags (fullstack, devops, etc.) |
 | `project.start_date` | `str` | Start date (DD-MM-YYYY or MM-YYYY) |

@@ -20,7 +20,8 @@ Each project has no ID or other required metadata beyond the fields below. Do no
 | Key | YAML type | Required? | Authoring rules |
 |---|---|---:|---|
 | `title` | string | Yes | Must contain non-whitespace text. Titles must be unique within the file, ignoring case. |
-| `description` | string | Yes | Must contain non-whitespace text. Describe the project and the person's contribution accurately. |
+| `description` | string | Yes | Must contain non-whitespace text. A short summary of the project, ideally one sentence; it is always shown on the CV. |
+| `highlights` | sequence of strings | No | Defaults to `[]`; omit if empty. Bullet points shown under the description: the person's own role, what they built, and concrete results. One point per entry; trim and omit blank entries. |
 | `technologies` | sequence of strings | No | Defaults to `[]`. Trim surrounding whitespace, omit blank entries, and remove exact duplicates while preserving case and spelling. |
 | `tags` | sequence of strings | No | Defaults to `[]`. Trim, lowercase, omit blanks, and remove duplicates. Use concise category labels; tags are not technologies. |
 | `start_date` | string | No | Defaults to `""`. Use `DD-MM-YYYY` or `MM-YYYY`; quote date values in YAML. Leave empty or omit if unknown. |
@@ -29,17 +30,17 @@ Each project has no ID or other required metadata beyond the fields below. Do no
 | `project_type` | string | No | Use exactly `personal` or `academic`. Omit if unknown; the application form defaults new entries to `personal`. |
 | `member_count` | integer | No | Record the positive total number of project members when known; omit if unknown. |
 
-When optional keys are omitted, they are treated as empty lists, empty strings, an empty links mapping, or a null end date as applicable. When the application saves a project, it writes `title`, `description`, `technologies`, `tags`, and `start_date`; it omits a null `end_date`, empty `links`, empty `project_type`, and unknown `member_count`.
+When optional keys are omitted, they are treated as empty lists, empty strings, an empty links mapping, or a null end date as applicable. When the application saves a project, it writes `title`, `description`, `technologies`, `tags`, and `start_date`; it omits empty `highlights`, a null `end_date`, empty `links`, empty `project_type`, and unknown `member_count`.
 
 ## Validation and normalization
 
-- `title` and `description` must not be blank after trimming. The application rejects a new title that matches an existing title without regard to case.
+- `title` and `description` must not be blank after trimming. Each `highlights` entry is trimmed, and blank entries are dropped. The application rejects a new title that matches an existing title without regard to case.
 - Dates must be real calendar dates in one of these exact formats: `DD-MM-YYYY` (for example, `"15-03-2024"`) or `MM-YYYY` (for example, `"03-2024"`). The day and month use two digits. Quote dates so YAML readers preserve them as strings. Empty dates are allowed; no rule requires the end date to follow the start date.
 - Technology values are trimmed and deduplicated case-sensitively. For example, `Python` and `python` are distinct values. Tags are trimmed, lowercased, and deduplicated after lowercasing.
 - GitHub and demo URLs are not required and URL syntax is not validated. When present, prefer complete `https://` URLs.
 - The supported project types are `personal` and `academic`; do not use translated display labels such as `Personnel` or `Académique` in YAML.
 - `member_count`, when present, must be a positive integer (at least `1`); do not quote it as a string.
-- Do not invent missing descriptions, dates, technologies, tags, links, or project types. Omit optional information when it is not supplied.
+- Do not invent missing descriptions, highlights, dates, technologies, tags, links, or project types. Omit optional information when it is not supplied.
 
 ## Minimal valid example
 
@@ -54,7 +55,10 @@ projects:
 ```yaml
 projects:
   - title: "Inventory Dashboard"
-    description: "Built a dashboard to track stock levels and flag items that need replenishment."
+    description: "Dashboard to track stock levels and flag items that need replenishment."
+    highlights:
+      - "Designed the PostgreSQL schema and the Flask REST API"
+      - "Built the replenishment alerts used by 3 store managers"
     technologies:
       - Python
       - Flask
@@ -71,14 +75,14 @@ projects:
     member_count: 4
 ```
 
-## Description guidance
+## Description and highlights guidance
 
-Prefer concise, specific descriptions that cover the project's purpose, the person's contribution, and a concrete result when known. For group work, distinguish the person's own role. Never add unsupported achievements, scale, responsibilities, or technical details.
+Keep `description` to a concise summary of what the project is. Put the person's contribution in `highlights`: one point per role, feature, or concrete result, ideally starting with an action and including a number when one is known. For group work, distinguish the person's own role. A CV configuration can show highlights for only some projects, so the description must stand on its own. Never add unsupported achievements, scale, responsibilities, or technical details.
 
 ## File-authoring checklist
 
 1. Write a YAML mapping with the `projects` key and a sequence value (`[]` when there are no projects).
-2. Give every project a non-blank `title` and `description`; make titles unique ignoring case.
+2. Give every project a non-blank `title` and `description`; make titles unique ignoring case. Add `highlights` only when the contribution or results are known.
 3. Use only the keys and value types in the field table. Keep dates quoted and in the supported formats.
 4. Normalize tags and technologies as specified, and omit optional values that are unknown or empty.
 5. Preserve unrelated existing entries and save the result as `data/projects.yaml`.

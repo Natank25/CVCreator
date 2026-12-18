@@ -86,6 +86,17 @@ def _prompt_member_count(prompt: str, default: Optional[int] = None) -> Optional
         click.echo("  → Entrez un entier positif ou laissez vide.", err=True)
 
 
+def _prompt_highlights() -> List[str]:
+    """Demander des points clés un par un, jusqu'à une ligne vide."""
+    highlights: List[str] = []
+    click.echo("  → Points clés (un par ligne). Appuyez sur Entrée sur une ligne vide pour terminer.")
+    while True:
+        line = click.prompt("  Point clé", default="", show_default=False).strip()
+        if not line:
+            return highlights
+        highlights.append(line)
+
+
 def _prompt_links() -> dict[str, str]:
     """Demander des liens un par un."""
     links: dict[str, str] = {}
@@ -294,7 +305,8 @@ def add_project() -> None:
     click.echo("=== Ajouter un Nouveau Projet ===\n")
 
     title = _prompt_non_empty("  Titre")
-    description = _prompt_non_empty("  Description")
+    description = _prompt_non_empty("  Description (une phrase)")
+    highlights = _prompt_highlights()
     member_count = _prompt_member_count("  Nombre de membres (facultatif)")
     technologies = _prompt_comma_list("  Technologies (séparées par des virgules)")
     tags = _prompt_comma_list("  Étiquettes (séparées par des virgules)")
@@ -306,6 +318,7 @@ def add_project() -> None:
     project = Project(
         title=title,
         description=description,
+        highlights=highlights,
         technologies=technologies,
         tags=tags,
         start_date=start_date,
@@ -352,6 +365,8 @@ def list_projects() -> None:
         click.echo(f"     Étiquettes : {tags}")
         click.echo(f"     Technologies : {tech}")
         click.echo(f"     Description : {p.description}")
+        for highlight in p.highlights:
+            click.echo(f"       • {highlight}")
         if p.links:
             click.echo(f"     Liens : {', '.join(f'{k}: {v}' for k, v in p.links.items())}")
         click.echo()
@@ -371,7 +386,16 @@ def edit_project() -> None:
 
     click.echo(f"\n=== Modification : {p.title} ===\n")
 
-    description = _prompt_non_empty("  Description", p.description)
+    description = _prompt_non_empty("  Description (une phrase)", p.description)
+
+    click.echo("  → Points clés (actuels) :")
+    for highlight in p.highlights or ["(aucun)"]:
+        click.echo(f"    {highlight}")
+    if click.confirm("  Remplacer les points clés ?", default=False):
+        highlights = _prompt_highlights()
+    else:
+        highlights = p.highlights
+
     member_count = _prompt_member_count("  Nombre de membres (facultatif)", p.member_count)
     technologies = _prompt_comma_list(
         "  Technologies (séparées par des virgules)",
@@ -402,6 +426,7 @@ def edit_project() -> None:
         service.edit_project(
             p.title,
             description=description,
+            highlights=highlights,
             technologies=technologies,
             tags=tags,
             start_date=start_date,

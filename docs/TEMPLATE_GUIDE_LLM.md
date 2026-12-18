@@ -49,7 +49,8 @@ When exact implementation behavior matters, use these source files as authoritat
 | Attribute | Type | Notes |
 |---|---|---|
 | `title` | string | Project title. |
-| `description` | string | Project description. |
+| `description` | string | Short project summary. |
+| `highlights` | list of strings | May be empty. Bullet points; already emptied for projects the config does not mark as detailed. |
 | `technologies` | list of strings | May be empty. |
 | `tags` | list of strings | May be empty. |
 | `start_date` | string | May be empty. |

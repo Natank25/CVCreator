@@ -25,6 +25,7 @@ def _make_project_descriptor(service: ProjectService) -> EntityDescriptor:
         service.edit_project(
             old_project.title,
             description=new_project.description,
+            highlights=new_project.highlights,
             technologies=new_project.technologies,
             links=new_project.links,
             project_type=new_project.project_type,
@@ -236,6 +237,7 @@ class ProjectsScreen(EntityTableScreenBase):
                     self._service.edit_project(
                         project.title,
                         description=new_project.description,
+                        highlights=new_project.highlights,
                         technologies=new_project.technologies,
                         tags=new_project.tags,
                         start_date=new_project.start_date,

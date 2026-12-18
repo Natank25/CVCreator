@@ -65,9 +65,18 @@ class ProjectFormDialog(QDialog):
 
         # Description
         self._desc_input = QTextEdit()
-        self._desc_input.setPlaceholderText("Description du projet...")
-        self._desc_input.setMinimumHeight(100)
+        self._desc_input.setPlaceholderText("Résumé du projet en une phrase...")
+        self._desc_input.setMinimumHeight(70)
         form_layout.addRow("Description *:", self._desc_input)
+
+        # Highlights (one bullet point per line)
+        self._highlights_input = QTextEdit()
+        self._highlights_input.setAcceptRichText(False)
+        self._highlights_input.setPlaceholderText(
+            "Un point par ligne : votre rôle, ce que vous avez réalisé, un résultat chiffré..."
+        )
+        self._highlights_input.setMinimumHeight(100)
+        form_layout.addRow("Points clés:", self._highlights_input)
 
         self._member_count_input = QLineEdit()
         self._member_count_input.setPlaceholderText("Ex: 4 (laisser vide si inconnu)")
@@ -138,6 +147,7 @@ class ProjectFormDialog(QDialog):
             return
         self._title_input.setText(self._project.title)
         self._desc_input.setPlainText(self._project.description)
+        self._highlights_input.setPlainText("\n".join(self._project.highlights))
         if self._project.member_count is not None:
             self._member_count_input.setText(str(self._project.member_count))
         self._tech_input.setText(", ".join(self._project.technologies))
@@ -180,6 +190,12 @@ class ProjectFormDialog(QDialog):
             QMessageBox.warning(self, "Erreur", "Format de date invalide. Utilisez JJ-MM-AAAA ou MM-AAAA.")
             return
 
+        highlights = [
+            line.strip()
+            for line in self._highlights_input.toPlainText().splitlines()
+            if line.strip()
+        ]
+
         technologies = [
             t.strip() for t in self._tech_input.text().split(",") if t.strip()
         ]
@@ -198,6 +214,7 @@ class ProjectFormDialog(QDialog):
         self._result = Project(
             title=title,
             description=description,
+            highlights=highlights,
             technologies=technologies,
             tags=tags,
             start_date=start_date,

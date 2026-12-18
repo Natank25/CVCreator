@@ -129,6 +129,11 @@
             color: #555;
             margin-bottom: 5px;
         }
+        .project .highlights {
+            font-size: 0.9em;
+            color: #555;
+            margin: 0 0 5px 20px;
+        }
         .project .technologies {
             margin-top: 5px;
         }
@@ -271,6 +276,13 @@
                     <div class="dates">{{ project.member_count }} membre{% if project.member_count != 1 %}s{% endif %}</div>
                     {% endif %}
                     <p>{{ project.description }}</p>
+                    {% if project.highlights %}
+                    <ul class="highlights">
+                        {% for highlight in project.highlights %}
+                        <li>{{ highlight }}</li>
+                        {% endfor %}
+                    </ul>
+                    {% endif %}
                     {% if project.technologies %}
                     <div class="technologies">
                         {% for tech in project.technologies %}
