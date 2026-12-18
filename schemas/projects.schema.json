@@ -1,0 +1,99 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://cvcreator.local/schemas/projects.schema.json",
+  "title": "CVCreator project library (data/projects.yaml)",
+  "description": "Project library used to generate CVs. Follows docs/PROJECTS_GUIDE_LLM.md. Not checkable here: titles must be unique ignoring case, and dates must be real calendar dates.",
+  "type": "object",
+  "required": ["projects"],
+  "additionalProperties": false,
+  "properties": {
+    "projects": {
+      "description": "Projects, in library order. Use [] for an empty library.",
+      "type": "array",
+      "items": { "$ref": "#/definitions/project" }
+    }
+  },
+  "definitions": {
+    "nonBlankString": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "optionalDate": {
+      "description": "Quoted date in DD-MM-YYYY or MM-YYYY format (e.g. \"15-03-2024\", \"03-2024\"), or \"\" when unknown.",
+      "type": "string",
+      "pattern": "^(((0[1-9]|[12][0-9]|3[01])-)?(0[1-9]|1[0-2])-[0-9]{4})?$"
+    },
+    "project": {
+      "type": "object",
+      "required": ["title", "description"],
+      "additionalProperties": false,
+      "properties": {
+        "title": {
+          "$ref": "#/definitions/nonBlankString",
+          "description": "Project name. Must be unique in the file, ignoring case."
+        },
+        "description": {
+          "$ref": "#/definitions/nonBlankString",
+          "description": "Short summary, ideally one sentence; always shown on the CV."
+        },
+        "highlights": {
+          "description": "Bullet points: own role, what was built, concrete results. One point per entry; omit if empty.",
+          "type": "array",
+          "items": { "$ref": "#/definitions/nonBlankString" }
+        },
+        "technologies": {
+          "description": "Technologies used. Trimmed, no exact duplicates (case-sensitive).",
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/definitions/nonBlankString" }
+        },
+        "tags": {
+          "description": "Lowercase category labels (not technologies), no duplicates.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "allOf": [
+              { "$ref": "#/definitions/nonBlankString" },
+              { "pattern": "^[^A-ZÀ-ÖØ-Þ]*$", "description": "Tags must be lowercase." }
+            ]
+          }
+        },
+        "start_date": {
+          "$ref": "#/definitions/optionalDate",
+          "description": "Start date; \"\" or omitted when unknown."
+        },
+        "end_date": {
+          "description": "End date; omit, null or \"\" for an ongoing project or unknown end date.",
+          "anyOf": [
+            { "$ref": "#/definitions/optionalDate" },
+            { "type": "null" }
+          ]
+        },
+        "links": {
+          "description": "Project URLs; include only non-empty values, prefer complete https:// URLs. Omit if empty.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "github": { "$ref": "#/definitions/nonBlankString", "description": "Source repository URL." },
+            "demo": { "$ref": "#/definitions/nonBlankString", "description": "Live demo URL." }
+          }
+        },
+        "project_type": {
+          "description": "Project context. Omit if unknown.",
+          "type": "string",
+          "enum": ["personal", "academic"]
+        },
+        "member_count": {
+          "description": "Total number of project members, when known.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "duration_weeks": {
+          "description": "Time spent, in whole weeks (months → round(months × 52 / 12)). Shown instead of the date-computed duration.",
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    }
+  }
+}

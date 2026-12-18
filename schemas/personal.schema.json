@@ -1,0 +1,113 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://cvcreator.local/schemas/personal.schema.json",
+  "title": "CVCreator personal data (data/personal.yaml)",
+  "description": "Personal profile used to generate CVs. Follows docs/PERSONAL_GUIDE_LLM.md.",
+  "type": "object",
+  "required": ["name"],
+  "additionalProperties": false,
+  "properties": {
+    "name": {
+      "description": "Full name. Must contain non-whitespace text.",
+      "$ref": "#/definitions/nonBlankString"
+    },
+    "contact": {
+      "description": "Contact details; include only non-empty values. The profile form edits email, phone, address and linkedin; other keys such as github may be dropped when it saves.",
+      "type": "object",
+      "properties": {
+        "email": { "$ref": "#/definitions/nonBlankString", "description": "Email address." },
+        "phone": { "$ref": "#/definitions/nonBlankString", "description": "Phone number." },
+        "address": { "$ref": "#/definitions/nonBlankString", "description": "Postal address or city." },
+        "linkedin": { "$ref": "#/definitions/nonBlankString", "description": "LinkedIn profile URL." },
+        "github": { "$ref": "#/definitions/nonBlankString", "description": "GitHub profile URL (used by templates, not edited by the form)." }
+      },
+      "additionalProperties": { "$ref": "#/definitions/nonBlankString" }
+    },
+    "summary": {
+      "description": "Concise, accurate professional summary.",
+      "type": "string"
+    },
+    "skills": {
+      "description": "Skill subsections: each key is a subsection name, each value its ordered skills.",
+      "anyOf": [
+        {
+          "type": "object",
+          "propertyNames": { "pattern": "\\S" },
+          "additionalProperties": {
+            "type": "array",
+            "minItems": 1,
+            "items": { "$ref": "#/definitions/nonBlankString" }
+          }
+        },
+        {
+          "description": "Legacy format: a plain list of skills, loaded as the 'Général' subsection. Prefer the mapping format.",
+          "deprecated": true,
+          "type": "array",
+          "items": { "$ref": "#/definitions/nonBlankString" }
+        }
+      ]
+    },
+    "languages": {
+      "description": "Spoken languages, one per item.",
+      "type": "array",
+      "items": { "$ref": "#/definitions/nonBlankString" }
+    },
+    "interests": {
+      "description": "Interests, one per item.",
+      "type": "array",
+      "items": { "$ref": "#/definitions/nonBlankString" }
+    },
+    "education": {
+      "description": "Education entries.",
+      "type": "array",
+      "items": { "$ref": "#/definitions/education" }
+    },
+    "experience": {
+      "description": "Work experience entries.",
+      "type": "array",
+      "items": { "$ref": "#/definitions/experience" }
+    }
+  },
+  "definitions": {
+    "nonBlankString": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "date": {
+      "description": "Quoted date in DD-MM-YYYY or MM-YYYY format, e.g. \"15-03-2024\" or \"03-2024\". Must be a real calendar date.",
+      "type": "string",
+      "pattern": "^((0[1-9]|[12][0-9]|3[01])-)?(0[1-9]|1[0-2])-[0-9]{4}$"
+    },
+    "optionalDate": {
+      "description": "Quoted date in DD-MM-YYYY or MM-YYYY format, or \"\" when unknown/ongoing.",
+      "anyOf": [
+        { "$ref": "#/definitions/date" },
+        { "type": "string", "maxLength": 0 }
+      ]
+    },
+    "education": {
+      "type": "object",
+      "required": ["institution", "degree", "start_date"],
+      "additionalProperties": false,
+      "properties": {
+        "institution": { "$ref": "#/definitions/nonBlankString", "description": "School or university." },
+        "degree": { "$ref": "#/definitions/nonBlankString", "description": "Degree or program." },
+        "start_date": { "$ref": "#/definitions/optionalDate", "description": "Required key; \"\" when unknown." },
+        "end_date": { "$ref": "#/definitions/optionalDate", "description": "\"\" for ongoing education or when unknown." },
+        "description": { "type": "string", "description": "Relevant program details." }
+      }
+    },
+    "experience": {
+      "type": "object",
+      "required": ["company", "position", "start_date"],
+      "additionalProperties": false,
+      "properties": {
+        "company": { "$ref": "#/definitions/nonBlankString", "description": "Employer." },
+        "position": { "$ref": "#/definitions/nonBlankString", "description": "Job title." },
+        "start_date": { "$ref": "#/definitions/optionalDate", "description": "Required key; \"\" when unknown." },
+        "end_date": { "$ref": "#/definitions/optionalDate", "description": "\"\" for a current role or when unknown." },
+        "description": { "type": "string", "description": "Responsibilities and contributions." }
+      }
+    }
+  }
+}

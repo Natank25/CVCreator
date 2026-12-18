@@ -37,6 +37,13 @@ venv/bin/python main.py --cli --help   # CLI commands (generate-cv, load-config,
 Dates use `DD-MM-YYYY` or `MM-YYYY`; quote them in YAML. Files are written atomically,
 so an interrupted save never leaves a truncated file.
 
+JSON Schemas for editor completion and validation live in `schemas/`:
+`personal.schema.json` for `data/personal.yaml` and `projects.schema.json` for
+`data/projects.yaml`. In PyCharm, map them under *Settings → Languages & Frameworks →
+Schemas and DTDs → JSON Schema Mappings* (schema version 7). They follow the canonical
+guides; uniqueness of project titles (ignoring case) and real calendar dates are not
+checked by the schemas.
+
 ## How a saved configuration selects content
 
 1. **Projects**: if the config has tags, projects with any of those tags are used;
