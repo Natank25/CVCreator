@@ -1,0 +1,38 @@
+name: ATS
+template: ats
+filter_tags: []
+selected_projects:
+- R-Type
+- Raytracer
+- Zappy
+selected_skill_groups:
+- Langages
+- Outils et Frameworks
+selected_skills:
+- C - 25 projets
+- C# - 5 projets
+- C++ - 10 projets
+- CMake / Make / Valgrind / gdb
+- OpenGL / GLSL / Blender
+- Python - 15 projets
+- Raylib / SFML
+- Rust - 5 projets
+- Shell / SSH / Git
+- Unity / Unreal Engine / Godot
+selected_technologies:
+- C++
+- C++20
+- C++23
+- ECS
+- GLSL
+- Lua
+- Multithreading
+- Python
+- Raylib
+- SFML
+- SFML 3
+project_descriptions: {}
+detailed_projects:
+- R-Type
+- Raytracer
+- Zappy

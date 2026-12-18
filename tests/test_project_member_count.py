@@ -69,7 +69,7 @@ class ProjectMemberCountTest(unittest.TestCase):
         templates = Path(__file__).resolve().parents[1] / "templates"
         template_service = TemplateService(str(templates))
 
-        for template_name in ("minimal", "detailed"):
+        for template_name in ("minimal", "detailed", "ats"):
             with self.subTest(template=template_name):
                 rendered = template_service.render(template_name, personal, [project])
                 self.assertIn("4 membres", rendered)

@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>{{ personal.name }} - CV</title>
+    {#-
+        ATS-friendly template: real text only (no tables, icons or images),
+        standard French section headings, and every link written out as plain
+        text (except a project's GitHub link, carried by its title). The header (name / contact) and the skills grid are laid out side
+        by side, but their document order stays name → contact and one skill
+        group after another, so parsers read them in a sensible order.
+        Descriptions containing line breaks are rendered as bullet points.
+    -#}
+    {%- set month_names = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet',
+                           'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'] -%}
+    {%- macro href(value) -%}
+        {%- if value.startswith(('http://', 'https://', 'mailto:', 'tel:')) -%}{{ value }}{%- else -%}https://{{ value }}{%- endif -%}
+    {%- endmacro -%}
+    {%- macro display_url(value) -%}
+        {{ value | replace('https://', '') | replace('http://', '') | replace('www.', '') }}
+    {%- endmacro -%}
+    {%- macro pretty_date(value) -%}
+        {%- set d = value | format_date -%}
+        {%- if d | length == 7 and d[2] == '-' and 1 <= d[:2] | int(0) <= 12 -%}
+            {{ month_names[d[:2] | int - 1] }} {{ d[3:] }}
+        {%- else -%}
+            {{ d }}
+        {%- endif -%}
+    {%- endmacro -%}
+    {%- macro dates(start, end, ongoing=true) -%}
+        {%- if start or end -%}
+        <div class="dates">
+            {%- if start %}{{ pretty_date(start) }}{% endif -%}
+            {%- if start and end %} – {% endif -%}
+            {%- if end %}{{ pretty_date(end) }}{% elif start and ongoing %} – Présent{% endif -%}
+        </div>
+        {%- endif -%}
+    {%- endmacro -%}
+    {%- macro description(text) -%}
+        {%- set lines = text.split('\n') | map('trim') | reject('equalto', '') | list -%}
+        {%- if lines | length > 1 -%}
+        <ul>
+            {%- for line in lines %}
+            <li>{{ line.lstrip('-•* ') }}</li>
+            {%- endfor %}
+        </ul>
+        {%- elif lines -%}
+        <p class="desc">{{ lines[0] }}</p>
+        {%- endif -%}
+    {%- endmacro -%}
+    <style>
+        @page {
+            size: A4;
+            margin: 13mm 0;
+        }
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: Charter, 'Bitstream Charter', Georgia, 'Liberation Serif', 'DejaVu Serif', serif;
+            font-size: 10pt;
+            line-height: 1.4;
+            color: #4a4a4a;
+        }
+        a {
+            color: inherit;
+            text-decoration: none;
+        }
+        .pad {
+            padding: 0 17mm;
+        }
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 14pt;
+        }
+        h1 {
+            font-size: 30pt;
+            font-weight: normal;
+            line-height: 1.05;
+            text-transform: uppercase;
+            color: #1f1f1f;
+        }
+        .profiles {
+            font-size: 9.5pt;
+            color: #1f1f1f;
+            margin-top: 4pt;
+        }
+        .contact {
+            text-align: right;
+            font-size: 9.5pt;
+            line-height: 1.6;
+            color: #1f1f1f;
+            padding-left: 16pt;
+        }
+        .summary {
+            text-align: justify;
+            line-height: 1.5;
+            margin-bottom: 10pt;
+        }
+        section {
+            margin-bottom: 6pt;
+        }
+        h2 {
+            background: #f3f3f3;
+            font-size: 9.5pt;
+            font-weight: bold;
+            text-transform: uppercase;
+            color: #1f1f1f;
+            padding: 5pt 17mm;
+            margin-bottom: 7pt;
+        }
+        .entry {
+            margin-bottom: 7pt;
+            page-break-inside: avoid;
+        }
+        .entry-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+        }
+        h3 {
+            font-size: 10pt;
+            font-weight: bold;
+        }
+        h3 .meta {
+            font-weight: normal;
+        }
+        .dates {
+            font-weight: bold;
+            font-style: italic;
+            white-space: nowrap;
+            padding-left: 12pt;
+        }
+        .head-tech {
+            font-style: italic;
+            text-align: right;
+            padding-left: 12pt;
+        }
+        .desc,
+        .line {
+            margin-top: 2pt;
+        }
+        ul {
+            margin-top: 2pt;
+            padding-left: 20pt;
+        }
+        li {
+            margin-bottom: 1pt;
+        }
+        .label {
+            font-weight: bold;
+        }
+        .skills {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            column-gap: 16pt;
+            row-gap: 6pt;
+        }
+        .skill-group h3 {
+            margin-bottom: 1pt;
+        }
+        .skill-group ul {
+            margin-top: 0;
+        }
+        .sep {
+            color: #999;
+            padding: 0 5pt;
+        }
+    </style>
+</head>
+<body>
+    <header class="pad">
+        {% set contact = personal.contact %}
+        <div>
+            <h1>{{ personal.name }}</h1>
+            {#- Profile links sit on one line under the name to keep the header short. -#}
+            {%- for key in ('linkedin', 'github', 'portfolio', 'website') if contact.get(key) -%}
+            {%- if loop.first %}
+            <div class="profiles">{% else %}<span class="sep">|</span>{% endif -%}
+            <a href="{{ href(contact.get(key)) }}">{{ display_url(contact.get(key)) }}</a>
+            {%- if loop.last %}</div>{% endif -%}
+            {%- endfor %}
+        </div>
+        <div class="contact">
+            {%- for key in ('phone', 'email', 'address') if contact.get(key) %}
+            <div>
+                {%- if key == 'email' -%}<a href="mailto:{{ contact.get(key) }}">{{ contact.get(key) }}</a>
+                {%- elif key == 'phone' -%}<a href="tel:{{ contact.get(key) | replace(' ', '') }}">{{ contact.get(key) }}</a>
+                {%- else -%}{{ contact.get(key) }}
+                {%- endif -%}
+            </div>
+            {%- endfor %}
+        </div>
+    </header>
+
+    {% if personal.summary %}
+    <p class="summary pad">{{ personal.summary }}</p>
+    {% endif %}
+
+    {% if personal.experience %}
+    <section>
+        <h2>Expériences professionnelles</h2>
+        <div class="pad">
+            {% for exp in personal.experience %}
+            <div class="entry">
+                <div class="entry-head">
+                    <h3>{{ exp.position }}{% if exp.company %} — {{ exp.company }}{% endif %}</h3>
+                    {{ dates(exp.start_date, exp.end_date) }}
+                </div>
+                {% if exp.description %}{{ description(exp.description) }}{% endif %}
+            </div>
+            {% endfor %}
+        </div>
+    </section>
+    {% endif %}
+
+    {% if projects %}
+    <section>
+        <h2>Projets</h2>
+        <div class="pad">
+            {% for project in projects %}
+            <div class="entry">
+                {%- set meta = [] -%}
+                {%- if project.project_type == 'academic' %}{% set _ = meta.append('Projet académique') %}{% elif project.project_type == 'personal' %}{% set _ = meta.append('Projet personnel') %}{% elif project.project_type %}{% set _ = meta.append(project.project_type) %}{% endif -%}
+                {%- if project.member_count %}{% set _ = meta.append(project.member_count ~ (' membre' if project.member_count == 1 else ' membres')) %}{% endif -%}
+                {%- if project.duration_weeks %}{% set _ = meta.append(project.duration_weeks | weeks) %}{% elif project.start_date %}{% set d = project.start_date | duration(project.end_date) %}{% if d %}{% set _ = meta.append(d) %}{% endif %}{% endif %}
+                <div class="entry-head">
+                    <h3>{% if project.links.get('github') %}<a href="{{ href(project.links.github) }}">{{ project.title }}</a>{% else %}{{ project.title }}{% endif %}{% if meta %} <span class="meta">— {{ meta | join(', ') }}</span>{% endif %}</h3>
+                    {#- Undated projects carry their technologies on the title line. -#}
+                    {%- set tech_in_head = project.technologies and not (project.start_date or project.end_date) %}
+                    {% if tech_in_head %}<div class="head-tech">{{ project.technologies | join(', ') }}</div>{% else %}{{ dates(project.start_date, project.end_date) }}{% endif %}
+                </div>
+                {{ description(project.description) }}
+                {% if project.highlights %}
+                <ul class="highlights">
+                    {% for highlight in project.highlights %}
+                    <li>{{ highlight }}</li>
+                    {% endfor %}
+                </ul>
+                {% endif %}
+                {% if project.technologies and not tech_in_head %}
+                <p class="line"><span class="label">Technologies :</span> {{ project.technologies | join(', ') }}</p>
+                {% endif %}
+                {#- The GitHub link is carried by the project title above. -#}
+                {%- set other_links = project.links | dictsort | rejectattr('0', 'equalto', 'github') | list %}
+                {% if other_links %}
+                <p class="line">
+                    {%- for label, url in other_links -%}
+                    {% if not loop.first %}<span class="sep">|</span>{% endif %}<span class="label">{{ label | capitalize }} :</span> <a href="{{ href(url) }}">{{ display_url(url) }}</a>
+                    {%- endfor -%}
+                </p>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+    </section>
+    {% endif %}
+
+    {% if personal.education %}
+    <section>
+        <h2>Formation</h2>
+        <div class="pad">
+            {% for edu in personal.education %}
+            <div class="entry">
+                <div class="entry-head">
+                    <h3>{{ edu.degree }}</h3>
+                    {{ dates(edu.start_date, edu.end_date, ongoing=false) }}
+                </div>
+                {% if edu.institution %}<div>{{ edu.institution }}</div>{% endif %}
+                {% if edu.description %}{{ description(edu.description) }}{% endif %}
+            </div>
+            {% endfor %}
+        </div>
+    </section>
+    {% endif %}
+
+    {% if personal.skills %}
+    <section>
+        <h2>Compétences</h2>
+        <div class="pad skills">
+            {% for subsection, skills in personal.skills.items() %}
+            {% if skills %}
+            <div class="skill-group">
+                <h3>{{ subsection }}</h3>
+                <ul>
+                    {% for skill in skills %}
+                    <li>{{ skill }}</li>
+                    {% endfor %}
+                </ul>
+            </div>
+            {% endif %}
+            {% endfor %}
+        </div>
+    </section>
+    {% endif %}
+
+    {% if personal.languages %}
+    <section>
+        <h2>Langues</h2>
+        <p class="pad">
+            {%- for language in personal.languages -%}
+            {% if not loop.first %}<span class="sep">|</span>{% endif -%}
+            {%- set parts = language.split(' - ', 1) -%}
+            {%- if parts | length == 2 -%}
+            <span class="label">{{ parts[0] }} :</span> {{ parts[1] }}
+            {%- else -%}
+            {{ language }}
+            {%- endif -%}
+            {%- endfor -%}
+        </p>
+    </section>
+    {% endif %}
+
+    {% if personal.interests %}
+    <section>
+        <h2>Centres d’intérêt</h2>
+        <p class="pad">{{ personal.interests | join(', ') }}</p>
+    </section>
+    {% endif %}
+</body>
+</html>

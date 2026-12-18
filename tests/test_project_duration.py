@@ -72,7 +72,7 @@ class ProjectDurationTests(unittest.TestCase):
         )
         undated = Project(title="App", description="Short", duration_weeks=13)
 
-        for template_name in ("minimal", "detailed", "editorial"):
+        for template_name in ("minimal", "detailed", "editorial", "ats"):
             with self.subTest(template=template_name):
                 rendered = template_service.render(template_name, personal, [dated])
                 self.assertIn("6 semaines", rendered)

@@ -60,7 +60,7 @@ class ProjectHighlightsTests(unittest.TestCase):
         template_service = TemplateService(str(templates))
         project = Project(title="App", description="Short", highlights=["Built the renderer"])
 
-        for template_name in ("minimal", "detailed", "editorial"):
+        for template_name in ("minimal", "detailed", "editorial", "ats"):
             with self.subTest(template=template_name):
                 rendered = template_service.render(
                     template_name, PersonalInfo(name="Test Person"), [project]
