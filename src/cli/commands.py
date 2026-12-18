@@ -285,23 +285,76 @@ def _path_completion(ext: str) -> Iterator[None]:
         readline.set_completer_delims(previous_delims)
 
 
-def _prompt_output_file(fmt: str, default: str) -> str:
-    """Demander le fichier de sortie (avec complétion) et confirmer l'écrasement."""
+def _output_path(path: str, fmt: str) -> Optional[str]:
+    """Chemin final avec extension, ou None (message affiché) si c'est un dossier."""
+    path = os.path.expanduser(path)
+    output_file = _with_extension(path, fmt) if os.path.basename(path) else path
+    if os.path.isdir(path) or os.path.isdir(output_file):
+        click.echo(f"  → « {path} » est un dossier. Choisissez un nom de fichier.", err=True)
+        return None
+    return output_file
+
+
+def _choose_output_file(
+    fmt: str, default: str, given: Optional[str] = None, replace: bool = False
+) -> str:
+    """Fichier de sortie : ``given`` ou saisie avec complétion, puis confirmation d'écrasement.
+
+    Avec ``replace``, un fichier existant est écrasé sans confirmation. Un ``given``
+    invalide (dossier) termine la commande ; s'il existe et que l'écrasement est
+    refusé, un autre nom est demandé.
+    """
+    candidate = given
     while True:
-        with _path_completion(_EXTENSIONS[fmt]):
-            raw = _prompt_optional("  Nom du fichier de sortie (Tab pour compléter)", default)
-        path = os.path.expanduser(raw or default)
-        if os.path.isdir(path) or not os.path.basename(path):
-            click.echo(f"  → « {path} » est un dossier. Choisissez un nom de fichier.", err=True)
-            continue
-        output_file = _with_extension(path, fmt)
-        if os.path.isdir(output_file):
-            click.echo(f"  → « {output_file} » est un dossier. Choisissez un nom de fichier.", err=True)
-            continue
-        if not os.path.exists(output_file):
+        if candidate is None:
+            with _path_completion(_EXTENSIONS[fmt]):
+                raw = _prompt_optional("  Nom du fichier de sortie (Tab pour compléter)", default)
+            output_file = _output_path(raw or default, fmt)
+            if output_file is None:
+                continue
+        else:
+            output_file = _output_path(candidate, fmt)
+            if output_file is None:
+                sys.exit(1)
+            candidate = None
+        if replace or not os.path.exists(output_file):
             return output_file
         if click.confirm(f"  Le fichier « {output_file} » existe déjà. L'écraser ?", default=False):
             return output_file
+
+
+def _resolve_format(fmt: Optional[str], output: Optional[str]) -> Optional[str]:
+    """Normaliser --format et le déduire de l'extension de --output si absent.
+
+    Raises:
+        click.UsageError: Si l'extension de --output contredit --format.
+    """
+    if fmt is not None:
+        fmt = "markdown" if fmt.lower() in ("md", "markdown") else "pdf"
+    if output:
+        inferred = next((f for f, ext in _EXTENSIONS.items() if output.lower().endswith(ext)), None)
+        if fmt is None:
+            return inferred
+        if inferred is not None and inferred != fmt:
+            raise click.UsageError(
+                f"L'extension de --output ({output}) ne correspond pas au format '{fmt}'."
+            )
+    return fmt
+
+
+def _choose_format(fmt: Optional[str]) -> str:
+    """Retourner ``fmt`` s'il est fourni, sinon demander le format de sortie."""
+    if fmt is not None:
+        return fmt
+    click.echo("\n  Format de sortie :")
+    click.echo("  1. [PDF]")
+    click.echo("  2. Markdown")
+    while True:
+        fmt_choice = click.prompt("  Choisissez (1/2)", default="1", show_default=False)
+        fmt_choice = fmt_choice.strip()
+        if fmt_choice in ("1", "2"):
+            return "pdf" if fmt_choice == "1" else "markdown"
+        click.echo("  → Choix invalide. Entrez 1 ou 2.", err=True)
 
 
 def _export(html: str, fmt: str, output_file: str) -> None:
@@ -616,12 +669,35 @@ def filter_projects() -> None:
     metavar="NOM",
     help="Générer à partir d'une configuration enregistrée (nom, insensible à la casse).",
 )
-def generate_cv(config_name: Optional[str]) -> None:
+@click.option(
+    "-f",
+    "--format",
+    "fmt",
+    type=click.Choice(["pdf", "markdown", "md"], case_sensitive=False),
+    help="Format de sortie (par défaut : déduit de --output, sinon demandé).",
+)
+@click.option(
+    "-o",
+    "--output",
+    metavar="FICHIER",
+    help="Fichier de sortie ; l'extension est ajoutée si elle manque.",
+)
+@click.option(
+    "-r",
+    "--replace",
+    is_flag=True,
+    help="Écraser le fichier de sortie s'il existe, sans confirmation.",
+)
+def generate_cv(
+    config_name: Optional[str], fmt: Optional[str], output: Optional[str], replace: bool
+) -> None:
     """Générer un CV avec sélection interactive des projets et paramètres.
 
     Avec --config, les projets, le modèle et le contenu proviennent de la
     configuration enregistrée ; seuls le format et le fichier de sortie sont demandés.
+    Les options --format, --output et --replace évitent les questions correspondantes.
     """
+    fmt = _resolve_format(fmt, output)
     if config_name is not None:
         config_svc = ConfigService(CONFIGS_DIR_PATH)
         cfg = config_svc.get_config(config_name)
@@ -631,7 +707,7 @@ def generate_cv(config_name: Optional[str]) -> None:
             if names:
                 click.echo(f"  Configurations disponibles : {', '.join(names)}", err=True)
             sys.exit(1)
-        _generate_from_config(cfg)
+        _generate_from_config(cfg, fmt, output, replace)
         return
 
     service = ProjectService(PROJECTS_FILE)
@@ -657,7 +733,7 @@ def generate_cv(config_name: Optional[str]) -> None:
     if method == "4":
         cfg = _choose_config(ConfigService(CONFIGS_DIR_PATH))
         if cfg is not None:
-            _generate_from_config(cfg)
+            _generate_from_config(cfg, fmt, output, replace)
         return
 
     filter_svc = FilterService()
@@ -695,19 +771,8 @@ def generate_cv(config_name: Optional[str]) -> None:
     click.echo(f"\n  Modèles disponibles : {', '.join(templates)}")
     template_name = click.prompt("  Modèle", default=templates[0])
 
-    # Format de sortie
-    click.echo("\n  Format de sortie :")
-    click.echo("  1. [PDF]")
-    click.echo("  2. Markdown")
-    while True:
-        fmt_choice = click.prompt("  Choisissez (1/2)", default="1", show_default=False)
-        fmt_choice = fmt_choice.strip()
-        if fmt_choice in ("1", "2"):
-            fmt = "pdf" if fmt_choice == "1" else "markdown"
-            break
-        click.echo("  → Choix invalide. Entrez 1 ou 2.", err=True)
-
-    output_file = _prompt_output_file(fmt, f"cv_{template_name}")
+    fmt = _choose_format(fmt)
+    output_file = _choose_output_file(fmt, f"cv_{template_name}", output, replace)
 
     # Rendu et export
     personal = _load_personal()
@@ -802,8 +867,13 @@ def _choose_config(config_svc: ConfigService) -> Optional[CVConfig]:
         click.echo("  → Sélection invalide.", err=True)
 
 
-def _generate_from_config(cfg: CVConfig) -> None:
-    """Générer un CV à partir d'une configuration, en demandant le format et le fichier."""
+def _generate_from_config(
+    cfg: CVConfig,
+    fmt: Optional[str] = None,
+    output: Optional[str] = None,
+    replace: bool = False,
+) -> None:
+    """Générer un CV à partir d'une configuration ; demande le format et le fichier non fournis."""
     click.echo(f"\n  Chargement de la configuration : {cfg.name}")
 
     # Résoudre les projets depuis la configuration
@@ -824,19 +894,8 @@ def _generate_from_config(cfg: CVConfig) -> None:
 
     click.echo(f"  → {len(selected)} projet(s) sélectionné(s), modèle : {cfg.template}")
 
-    # Demander le format de sortie
-    click.echo("\n  Format de sortie :")
-    click.echo("  1. [PDF]")
-    click.echo("  2. Markdown")
-    while True:
-        fmt_choice = click.prompt("  Choisissez (1/2)", default="1", show_default=False)
-        fmt_choice = fmt_choice.strip()
-        if fmt_choice in ("1", "2"):
-            fmt = "pdf" if fmt_choice == "1" else "markdown"
-            break
-        click.echo("  → Choix invalide.", err=True)
-
-    output_file = _prompt_output_file(fmt, f"cv_{cfg.template}")
+    fmt = _choose_format(fmt)
+    output_file = _choose_output_file(fmt, f"cv_{cfg.template}", output, replace)
 
     personal, selected = builder.apply_content(_load_personal(), selected, cfg)
 
