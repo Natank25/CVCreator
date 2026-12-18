@@ -539,8 +539,31 @@ def filter_projects() -> None:
 
 
 @cli.command("generate-cv")
-def generate_cv() -> None:
-    """Générer un CV avec sélection interactive des projets et paramètres."""
+@click.option(
+    "-c",
+    "--config",
+    "config_name",
+    metavar="NOM",
+    help="Générer à partir d'une configuration enregistrée (nom, insensible à la casse).",
+)
+def generate_cv(config_name: Optional[str]) -> None:
+    """Générer un CV avec sélection interactive des projets et paramètres.
+
+    Avec --config, les projets, le modèle et le contenu proviennent de la
+    configuration enregistrée ; seuls le format et le fichier de sortie sont demandés.
+    """
+    if config_name is not None:
+        config_svc = ConfigService(CONFIGS_DIR_PATH)
+        cfg = config_svc.get_config(config_name)
+        if cfg is None:
+            click.echo(f"✗ Configuration introuvable : {config_name}", err=True)
+            names = [c.name for c in config_svc.list_configs()]
+            if names:
+                click.echo(f"  Configurations disponibles : {', '.join(names)}", err=True)
+            sys.exit(1)
+        _generate_from_config(cfg)
+        return
+
     service = ProjectService(PROJECTS_FILE)
     all_projects = service.list_projects()
     if not all_projects:
@@ -552,13 +575,20 @@ def generate_cv() -> None:
     click.echo("  1. Sélection manuelle")
     click.echo("  2. Filtrer par étiquettes")
     click.echo("  3. [Tous les projets]")
+    click.echo("  4. Utiliser une configuration enregistrée")
 
     while True:
-        method = click.prompt("  Choisissez (1/2/3)", default="3", show_default=False)
+        method = click.prompt("  Choisissez (1/2/3/4)", default="3", show_default=False)
         method = method.strip()
-        if method in ("1", "2", "3"):
+        if method in ("1", "2", "3", "4"):
             break
-        click.echo("  → Choix invalide. Entrez 1, 2 ou 3.", err=True)
+        click.echo("  → Choix invalide. Entrez 1, 2, 3 ou 4.", err=True)
+
+    if method == "4":
+        cfg = _choose_config(ConfigService(CONFIGS_DIR_PATH))
+        if cfg is not None:
+            _generate_from_config(cfg)
+        return
 
     filter_svc = FilterService()
     selected: List[Project] = []
@@ -668,13 +698,19 @@ def save_config() -> None:
 @cli.command("load-config")
 def load_config() -> None:
     """Charger une configuration enregistrée et générer un CV."""
-    config_svc = ConfigService(CONFIGS_DIR_PATH)
+    cfg = _choose_config(ConfigService(CONFIGS_DIR_PATH))
+    if cfg is not None:
+        _generate_from_config(cfg)
+
+
+def _choose_config(config_svc: ConfigService) -> Optional[CVConfig]:
+    """Lister les configurations enregistrées et en faire choisir une ; None si annulé."""
     configs = config_svc.list_configs()
     for filename, error in config_svc.load_errors:
         click.echo(f"  ⚠ Configuration ignorée ({filename}) : {error}", err=True)
     if not configs:
         click.echo("Aucune configuration enregistrée. Utilisez 'save-config' d'abord.")
-        return
+        return None
 
     click.echo("\n  Configurations enregistrées :")
     for i, cfg in enumerate(configs, 1):
@@ -686,16 +722,18 @@ def load_config() -> None:
         raw = raw.strip()
         if not raw:
             click.echo("Annulé.")
-            return
+            return None
         try:
             idx = int(raw)
             if 1 <= idx <= len(configs):
-                break
+                return configs[idx - 1]
         except ValueError:
             pass
         click.echo("  → Sélection invalide.", err=True)
 
-    cfg = configs[idx - 1]
+
+def _generate_from_config(cfg: CVConfig) -> None:
+    """Générer un CV à partir d'une configuration, en demandant le format et le fichier."""
     click.echo(f"\n  Chargement de la configuration : {cfg.name}")
 
     # Résoudre les projets depuis la configuration
@@ -713,6 +751,8 @@ def load_config() -> None:
     if not selected:
         click.echo("Aucun projet ne correspond à cette configuration.")
         return
+
+    click.echo(f"  → {len(selected)} projet(s) sélectionné(s), modèle : {cfg.template}")
 
     # Demander le format de sortie
     click.echo("\n  Format de sortie :")
