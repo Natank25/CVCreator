@@ -19,6 +19,7 @@ The title and description are required. A project title must also be unique (tit
 | **Description** | Yes | Summarize what the project is in one sentence. It is always shown on the CV. |
 | **Points clés** | No | One bullet point per line: your role, what you built, and a concrete result where possible. If you worked in a team, make your own role clear here. A configuration shows points clés only for the projects checked in its **Points clés** tab (configuration editor); unchecked projects appear without them. |
 | **Nombre de membres** | No | Enter the positive total number of people on the project team, including yourself, when known. Leave blank if unknown. |
+| **Durée** | No | Time spent on the project. Enter a whole number and choose **semaines** or **mois**; it is stored in weeks (1 month ≈ 4.33 weeks). CVs show it in weeks below 8 weeks (`6 semaines`) and in months from 8 weeks on (`3 mois`), in place of the duration calculated from the dates. Leave blank if unknown. |
 | **Technologies** | No | Enter tools, languages, and frameworks separated by commas, for example `Python, Flask, PostgreSQL`. Keep the list relevant to the project. |
 | **Étiquettes** | No | Add one category at a time in the tag field and press Enter. Existing tags are suggested as you type; tags are saved in lowercase. Reuse consistent tags (for example `web`, `devops`, or `game`) to make projects easier to find and filter. |
 | **Début** | No | Enter a date as `JJ-MM-AAAA` (day-month-year) or `MM-AAAA` (month-year), such as `03-2024` or `15-03-2024`. |
@@ -64,6 +65,7 @@ projects:
       demo: https://example.com/inventory
     project_type: academic
     member_count: 4
+    duration_weeks: 35
 ```
 
 Optional details can be omitted. An ongoing project can omit `end_date`; the application treats an absent or empty end date as ongoing.

@@ -4,6 +4,7 @@ from typing import Dict, List, Optional
 
 from PyQt6.QtGui import QIntValidator
 from PyQt6.QtWidgets import (
+    QComboBox,
     QDialog,
     QDialogButtonBox,
     QFormLayout,
@@ -22,7 +23,12 @@ from src.models.project import Project
 from src.ui.widgets.form_style import style_form_labels
 from src.ui.widgets.tag_input import TagInputWidget
 from src.ui.widgets.window_sizing import set_default_window_size
-from src.utils.dates import validate_date_format
+from src.utils.dates import (
+    MONTHS_DISPLAY_THRESHOLD_WEEKS,
+    months_to_weeks,
+    validate_date_format,
+    weeks_to_months,
+)
 
 
 class ProjectFormDialog(QDialog):
@@ -82,6 +88,19 @@ class ProjectFormDialog(QDialog):
         self._member_count_input.setPlaceholderText("Ex: 4 (laisser vide si inconnu)")
         self._member_count_input.setValidator(QIntValidator(1, 2147483647, self._member_count_input))
         form_layout.addRow("Nombre de membres:", self._member_count_input)
+
+        # Time spent, entered in weeks or months and stored in weeks
+        duration_layout = QHBoxLayout()
+        duration_layout.setSpacing(12)
+        self._duration_input = QLineEdit()
+        self._duration_input.setPlaceholderText("Ex: 6 (laisser vide si inconnu)")
+        self._duration_input.setValidator(QIntValidator(1, 9999, self._duration_input))
+        self._duration_unit = QComboBox()
+        self._duration_unit.addItem("semaines", "weeks")
+        self._duration_unit.addItem("mois", "months")
+        duration_layout.addWidget(self._duration_input, 1)
+        duration_layout.addWidget(self._duration_unit)
+        form_layout.addRow("Durée:", duration_layout)
 
         # Technologies
         self._tech_input = QLineEdit()
@@ -150,6 +169,15 @@ class ProjectFormDialog(QDialog):
         self._highlights_input.setPlainText("\n".join(self._project.highlights))
         if self._project.member_count is not None:
             self._member_count_input.setText(str(self._project.member_count))
+        weeks = self._project.duration_weeks
+        if weeks is not None:
+            months = weeks_to_months(weeks)
+            # Show months only when they convert back to the same stored weeks.
+            if weeks >= MONTHS_DISPLAY_THRESHOLD_WEEKS and months_to_weeks(months) == weeks:
+                self._duration_input.setText(str(months))
+                self._duration_unit.setCurrentIndex(self._duration_unit.findData("months"))
+            else:
+                self._duration_input.setText(str(weeks))
         self._tech_input.setText(", ".join(self._project.technologies))
         self._tag_widget.set_tags(self._project.tags)
         self._start_date_input.setText(self._project.start_date or "")
@@ -179,6 +207,18 @@ class ProjectFormDialog(QDialog):
         if member_count is not None and member_count < 1:
             QMessageBox.warning(self, "Erreur", "Le nombre de membres doit être un entier positif.")
             return
+
+        duration_text = self._duration_input.text().strip()
+        duration_weeks: Optional[int] = None
+        if duration_text:
+            duration_value = int(duration_text)
+            if duration_value < 1:
+                QMessageBox.warning(self, "Erreur", "La durée doit être un entier positif.")
+                return
+            if self._duration_unit.currentData() == "months":
+                duration_weeks = months_to_weeks(duration_value)
+            else:
+                duration_weeks = duration_value
 
         start_date = self._start_date_input.text().strip()
         if start_date and not validate_date_format(start_date):
@@ -222,6 +262,7 @@ class ProjectFormDialog(QDialog):
             links=links,
             project_type=project_type,
             member_count=member_count,
+            duration_weeks=duration_weeks,
         )
         self.accept()
 

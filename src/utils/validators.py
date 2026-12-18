@@ -69,6 +69,15 @@ def validate_member_count(member_count: object) -> Optional[str]:
     return None
 
 
+def validate_duration_weeks(duration_weeks: object) -> Optional[str]:
+    """Validate an optional positive project duration in weeks."""
+    if duration_weeks is None:
+        return None
+    if isinstance(duration_weeks, bool) or not isinstance(duration_weeks, int) or duration_weeks < 1:
+        return "Duration must be a positive number of weeks"
+    return None
+
+
 def validate_optional_date(value: Optional[str], field_name: str) -> Optional[str]:
     """Validate an optional DD-MM-YYYY or MM-YYYY date.
 

@@ -139,3 +139,56 @@ def calculate_duration(start_date: object, end_date: object) -> str:
         return "Moins d'un mois"
 
     return " et ".join(parts)
+
+
+WEEKS_PER_MONTH = 52 / 12
+MONTHS_DISPLAY_THRESHOLD_WEEKS = 8
+
+_WEEK_UNITS = {"", "s", "sem", "semaine", "semaines", "w", "week", "weeks"}
+_MONTH_UNITS = {"m", "mois", "month", "months"}
+
+
+def months_to_weeks(months: int) -> int:
+    """Convert a number of months to the nearest whole number of weeks."""
+    return round(months * WEEKS_PER_MONTH)
+
+
+def weeks_to_months(weeks: int) -> int:
+    """Convert a number of weeks to the nearest whole number of months."""
+    return round(weeks / WEEKS_PER_MONTH)
+
+
+def format_weeks(weeks: object) -> str:
+    """Format a duration stored in weeks, in French.
+
+    Below 8 weeks it is shown in weeks ("1 semaine", "6 semaines");
+    from 8 weeks on it is shown in months ("2 mois").
+    """
+    if isinstance(weeks, bool) or not isinstance(weeks, int) or weeks < 1:
+        return ""
+    if weeks < MONTHS_DISPLAY_THRESHOLD_WEEKS:
+        return f"{weeks} semaine{'s' if weeks > 1 else ''}"
+    return f"{weeks_to_months(weeks)} mois"
+
+
+def parse_duration_weeks(text: str) -> Optional[int]:
+    """Parse a duration such as "6", "6 semaines" or "3 mois" into weeks.
+
+    A bare number is read as weeks. Empty input (or "—") means no duration.
+
+    Raises:
+        ValueError: If the text is not a positive whole number with a known unit.
+    """
+    text = text.strip().lower()
+    if text in ("", "—"):
+        return None
+    m = re.match(r"^(\d+)\s*([a-z]*)$", text)
+    if m and int(m.group(1)) > 0:
+        value, unit = int(m.group(1)), m.group(2)
+        if unit in _WEEK_UNITS:
+            return value
+        if unit in _MONTH_UNITS:
+            return months_to_weeks(value)
+    raise ValueError(
+        "Durée invalide. Indiquez un entier positif suivi de « semaines » ou « mois » (ex: 6 semaines, 3 mois)."
+    )

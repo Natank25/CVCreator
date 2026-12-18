@@ -24,7 +24,13 @@ from src.services.filter_service import FilterService
 from src.services.personal_service import PersonalService
 from src.services.project_service import ProjectService
 from src.services.template_service import TemplateService
-from src.utils.dates import calculate_duration, format_date_display, validate_date_format
+from src.utils.dates import (
+    calculate_duration,
+    format_date_display,
+    format_weeks,
+    parse_duration_weeks,
+    validate_date_format,
+)
 
 # ─── Utilitaires ─────────────────────────────────────────────────────────────
 
@@ -84,6 +90,20 @@ def _prompt_member_count(prompt: str, default: Optional[int] = None) -> Optional
         except ValueError:
             pass
         click.echo("  → Entrez un entier positif ou laissez vide.", err=True)
+
+
+def _prompt_duration(prompt: str, default: Optional[int] = None) -> Optional[int]:
+    """Demander une durée facultative (semaines ou mois) et la renvoyer en semaines."""
+    while True:
+        value = click.prompt(
+            prompt,
+            default="" if default is None else f"{default} semaines",
+            show_default=default is not None,
+        )
+        try:
+            return parse_duration_weeks(value)
+        except ValueError as e:
+            click.echo(f"  → {e}", err=True)
 
 
 def _prompt_highlights() -> List[str]:
@@ -308,6 +328,7 @@ def add_project() -> None:
     description = _prompt_non_empty("  Description (une phrase)")
     highlights = _prompt_highlights()
     member_count = _prompt_member_count("  Nombre de membres (facultatif)")
+    duration_weeks = _prompt_duration("  Durée (ex: 6 semaines, 3 mois ; facultatif)")
     technologies = _prompt_comma_list("  Technologies (séparées par des virgules)")
     tags = _prompt_comma_list("  Étiquettes (séparées par des virgules)")
     start_date = _prompt_date("  Date de début (JJ-MM-AAAA ou MM-AAAA)")
@@ -326,6 +347,7 @@ def add_project() -> None:
         links=links,
         project_type=project_type,
         member_count=member_count,
+        duration_weeks=duration_weeks,
     )
 
     service = ProjectService(PROJECTS_FILE)
@@ -358,6 +380,7 @@ def list_projects() -> None:
         click.echo(f"  {i}. {p.title}")
         click.echo(f"     Type : {type_label}")
         click.echo(f"     Membres : {p.member_count if p.member_count is not None else '—'}")
+        click.echo(f"     Durée : {format_weeks(p.duration_weeks) or '—'}")
         if duration:
             click.echo(f"     Période : {period} ({duration})")
         else:
@@ -397,6 +420,9 @@ def edit_project() -> None:
         highlights = p.highlights
 
     member_count = _prompt_member_count("  Nombre de membres (facultatif)", p.member_count)
+    duration_weeks = _prompt_duration(
+        "  Durée (ex: 6 semaines, 3 mois ; facultatif)", p.duration_weeks
+    )
     technologies = _prompt_comma_list(
         "  Technologies (séparées par des virgules)",
         ", ".join(p.technologies),
@@ -434,6 +460,7 @@ def edit_project() -> None:
             links=links,
             project_type=project_type,
             member_count=member_count,
+            duration_weeks=duration_weeks,
         )
         click.echo(f"\n✓ Projet '{p.title}' mis à jour.")
     except ValueError as e:

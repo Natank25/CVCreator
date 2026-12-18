@@ -7,7 +7,7 @@ from jinja2 import Environment, FileSystemLoader
 
 from src.models.personal import PersonalInfo
 from src.models.project import Project
-from src.utils.dates import calculate_duration, format_date_display
+from src.utils.dates import calculate_duration, format_date_display, format_weeks
 
 
 class TemplateService:
@@ -29,6 +29,7 @@ class TemplateService:
         )
         self._env.filters["format_date"] = format_date_display
         self._env.filters["duration"] = calculate_duration
+        self._env.filters["weeks"] = format_weeks
 
     def render(
         self, template_name: str, personal: PersonalInfo, projects: List[Project]

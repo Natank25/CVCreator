@@ -271,11 +271,12 @@
                 <article class="entry">
                     <div class="entry-heading">
                         <h3>{{ project.title }}</h3>
-                        {% if project.start_date or project.end_date %}
+                        {% if project.start_date or project.end_date or project.duration_weeks %}
                         <div class="dates">
                             {% if project.start_date %}{{ project.start_date | format_date }}{% endif %}
                             {% if project.start_date and project.end_date %} – {% endif %}
                             {% if project.end_date %}{{ project.end_date | format_date }}{% elif project.start_date %}– Présent{% endif %}
+                            {% if project.duration_weeks %}{% if project.start_date or project.end_date %} · {% endif %}{{ project.duration_weeks | weeks }}{% endif %}
                         </div>
                         {% endif %}
                     </div>

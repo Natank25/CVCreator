@@ -15,7 +15,12 @@ from src.ui.widgets.entity_table import (
     ServiceStorage,
 )
 from src.ui.widgets.project_form import ProjectFormDialog
-from src.utils.dates import calculate_duration, validate_date_format
+from src.utils.dates import (
+    calculate_duration,
+    format_weeks,
+    parse_duration_weeks,
+    validate_date_format,
+)
 
 
 def _make_project_descriptor(service: ProjectService) -> EntityDescriptor:
@@ -30,6 +35,7 @@ def _make_project_descriptor(service: ProjectService) -> EntityDescriptor:
             links=new_project.links,
             project_type=new_project.project_type,
             member_count=new_project.member_count,
+            duration_weeks=new_project.duration_weeks,
             tags=new_project.tags,
             start_date=new_project.start_date,
             end_date=new_project.end_date,
@@ -63,6 +69,9 @@ def _make_project_descriptor(service: ProjectService) -> EntityDescriptor:
         if member_count < 1:
             raise ValueError("Le nombre de membres doit être un entier positif.")
         return replace(project, member_count=member_count)
+
+    def _set_duration(project: Project, value: str) -> Project:
+        return replace(project, duration_weeks=parse_duration_weeks(value))
 
     def _set_project_date(project: Project, field: str, value: str) -> Project:
         value = value.strip()
@@ -126,6 +135,12 @@ def _make_project_descriptor(service: ProjectService) -> EntityDescriptor:
                 value=lambda e: str(e.member_count) if e.member_count is not None else "—",
                 has_value=lambda e: e.member_count is not None,
                 edit_value=_set_member_count,
+            ),
+            ColumnDef(
+                "Durée", width=100,
+                value=lambda e: format_weeks(e.duration_weeks) or "—",
+                has_value=lambda e: e.duration_weeks is not None,
+                edit_value=_set_duration,
             ),
             ColumnDef(
                 "Étiquettes", width=180,
@@ -245,6 +260,7 @@ class ProjectsScreen(EntityTableScreenBase):
                         links=new_project.links,
                         project_type=new_project.project_type,
                         member_count=new_project.member_count,
+                        duration_weeks=new_project.duration_weeks,
                     )
                     self.refresh()
                 except ValueError as e:

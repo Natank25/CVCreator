@@ -73,6 +73,7 @@ Keys that may be present (check with `{% if %}` before accessing):
 | `project.links` | `dict` | Links (label → URL) |
 | `project.project_type` | `str` | `"personal"` or `"academic"` (may be empty) |
 | `project.member_count` | `int` or `None` | Optional positive number of people on the project team |
+| `project.duration_weeks` | `int` or `None` | Optional time spent, in weeks; display it with the `weeks` filter |
 
 ---
 
@@ -96,6 +97,15 @@ Takes an optional end date as argument. Returns a human-readable duration string
 ```jinja2
 {{ project.start_date | duration(project.end_date) }}
 {# Output: "2 mois" or "1 an et 5 mois" #}
+```
+
+### `weeks` — Display a duration stored in weeks
+
+Shows weeks below 8 weeks and months from 8 weeks on. Returns an empty string for a missing value. Built-in templates show it instead of the computed `duration` when a project has one.
+
+```jinja2
+{% if project.duration_weeks %}{{ project.duration_weeks | weeks }}{% endif %}
+{# Output: "6 semaines" or "3 mois" #}
 ```
 
 ---

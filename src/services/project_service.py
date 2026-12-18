@@ -5,6 +5,7 @@ from typing import Any, Dict, List, Optional
 from src.models.project import Project
 from src.utils.file_io import read_yaml, write_yaml
 from src.utils.validators import (
+    validate_duration_weeks,
     validate_member_count,
     validate_optional_date,
     validate_project_description,
@@ -93,6 +94,10 @@ class ProjectService:
         if member_count_error:
             raise ValueError(member_count_error)
 
+        duration_error = validate_duration_weeks(project.duration_weeks)
+        if duration_error:
+            raise ValueError(duration_error)
+
         for field_name, value in (
             ("Start date", project.start_date),
             ("End date", project.end_date),
@@ -174,6 +179,12 @@ class ProjectService:
             if member_count_error:
                 raise ValueError(member_count_error)
             target.member_count = kwargs["member_count"]
+
+        if "duration_weeks" in kwargs:
+            duration_error = validate_duration_weeks(kwargs["duration_weeks"])
+            if duration_error:
+                raise ValueError(duration_error)
+            target.duration_weeks = kwargs["duration_weeks"]
 
         self._save_projects(projects)
         return target

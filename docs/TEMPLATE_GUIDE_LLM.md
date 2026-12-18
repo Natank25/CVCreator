@@ -21,7 +21,7 @@ When exact implementation behavior matters, use these source files as authoritat
   - `personal`: a `PersonalInfo` object.
   - `projects`: a list of selected `Project` objects.
 - Jinja autoescaping is enabled. HTML-sensitive values are escaped when rendered.
-- Registered custom filters: `format_date` and `duration` (details below).
+- Registered custom filters: `format_date`, `duration` and `weeks` (details below).
 - Inline CSS is the safest choice for self-contained PDF output. WeasyPrint generates PDFs from rendered HTML; Markdown export uses a simple HTML-to-Markdown converter and does not preserve CSS.
 - Do not assume JavaScript executes or that external resources are available during export.
 
@@ -58,6 +58,7 @@ When exact implementation behavior matters, use these source files as authoritat
 | `links` | mapping of string to string | May be empty; UI commonly uses `github` and `demo`. |
 | `project_type` | string | Common UI values are `personal` and `academic`; may be empty in model data. |
 | `member_count` | integer or `None` | Optional positive number of people on the project team. |
+| `duration_weeks` | integer or `None` | Optional time spent, in weeks. Display with the `weeks` filter; prefer it over the computed `duration` when present. |
 
 Guard optional or empty fields with Jinja conditionals. Do not assume every contact key, list entry, date, link, or project type is present.
 
@@ -75,6 +76,12 @@ Guard optional or empty fields with Jinja conditionals. Do not assume every cont
 - Calculates a French duration such as `2 mois` or `1 an et 5 mois`.
 - If `end_date` is empty/`None`, the current date is used.
 - Returns an empty string when the start date is absent/invalid, or a provided end date is invalid.
+
+### `weeks`
+
+- Call as `{{ project.duration_weeks | weeks }}`.
+- Below 8 weeks: `1 semaine`, `6 semaines`; from 8 weeks on: months rounded to the nearest whole month, such as `3 mois`.
+- Returns an empty string for `None` or a non-positive value.
 
 ## Safe Jinja patterns
 

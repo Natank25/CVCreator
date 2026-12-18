@@ -29,8 +29,9 @@ Each project has no ID or other required metadata beyond the fields below. Do no
 | `links` | mapping of strings to strings | No | Omit if empty. Supported keys are `github` and `demo`; include only non-empty URLs. |
 | `project_type` | string | No | Use exactly `personal` or `academic`. Omit if unknown; the application form defaults new entries to `personal`. |
 | `member_count` | integer | No | Record the positive total number of project members when known; omit if unknown. |
+| `duration_weeks` | integer | No | Time spent on the project, as a positive whole number of weeks; omit if unknown. Convert months to weeks with `round(months × 52 / 12)` (for example, 3 months → `13`). CVs show it in weeks below 8 weeks and in months from 8 weeks on; when present, templates show it instead of the duration computed from the dates. |
 
-When optional keys are omitted, they are treated as empty lists, empty strings, an empty links mapping, or a null end date as applicable. When the application saves a project, it writes `title`, `description`, `technologies`, `tags`, and `start_date`; it omits empty `highlights`, a null `end_date`, empty `links`, empty `project_type`, and unknown `member_count`.
+When optional keys are omitted, they are treated as empty lists, empty strings, an empty links mapping, or a null end date as applicable. When the application saves a project, it writes `title`, `description`, `technologies`, `tags`, and `start_date`; it omits empty `highlights`, a null `end_date`, empty `links`, empty `project_type`, unknown `member_count`, and unknown `duration_weeks`.
 
 ## Validation and normalization
 
@@ -40,6 +41,7 @@ When optional keys are omitted, they are treated as empty lists, empty strings, 
 - GitHub and demo URLs are not required and URL syntax is not validated. When present, prefer complete `https://` URLs.
 - The supported project types are `personal` and `academic`; do not use translated display labels such as `Personnel` or `Académique` in YAML.
 - `member_count`, when present, must be a positive integer (at least `1`); do not quote it as a string.
+- `duration_weeks`, when present, must be a positive integer (at least `1`); do not quote it as a string.
 - Do not invent missing descriptions, highlights, dates, technologies, tags, links, or project types. Omit optional information when it is not supplied.
 
 ## Minimal valid example
@@ -73,6 +75,7 @@ projects:
       demo: "https://example.com/inventory"
     project_type: academic
     member_count: 4
+    duration_weeks: 35
 ```
 
 ## Description and highlights guidance
