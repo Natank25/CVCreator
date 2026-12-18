@@ -5,38 +5,53 @@ contact:
   address: 91800 Brunoy, Essonne
   linkedin: linkedin.com/in/pereira-natan
   github: github.com/Natank25
-summary: Étudiant en 3ᵉ année à EPITECH Paris dans le Programme Grande École, je suis
-  passionné par le développement graphique et bas niveau, ainsi que l'embarqué.
+summary: Étudiant en 3ᵉ année à EPITECH Paris, passionné par le développement graphique,
+  le bas niveau et l'embarqué. Recherche un stage d'avril à août 2027 en développement graphique, logiciel, bas niveau ou embarqué
 skills:
   Langages:
-  - C - 25 projets
-  - C++ - 10 projets
-  - Python - 15 projets
-  - Rust - 5 projets
-  - Java - 5 projets
-  - C# - 5 projets
+    - C - 25 projets
+    - C++ - 10 projets
+    - Python - 15 projets
+    - Rust - 5 projets
+    - Java - 5 projets
+    - C# - 5 projets
+    - Kotlin - 1 projet
   Outils et Frameworks:
-  - Unity / Unreal Engine / Godot
-  - React / Next.js / Vue.js
-  - Raylib / SFML
-  - Shell / SSH / Git
-  - Github / Trello / Notion
-  - Environnement Windows / Linux
+    - Unity / Unreal Engine / Godot
+    - React / Next.js / Vue.js
+    - Spring Boot / PostgreSQL
+    - Raylib / SFML
+    - OpenGL / GLSL / Blender
+    - Shell / SSH / Git
+    - CMake / Make / Valgrind / gdb
+    - Github / Trello / Notion
+    - Environnement Windows / Linux
 languages:
   - Français - Langue Maternelle
-  - Anglais - B2/C1
+  - Anglais - B2/C1 (Tepitech 905/990)
   - Allemand - A2
 interests:
   - Impression / Modélisation 3D
-  - Jeux vidéo type bac à sable (Minecraft, Satisfactory, ...)
+  - Jeux vidéo bac à sable
   - Gymnastique, Badminton, Vélo
-  - Mythologie Grecque
+  - Mythologies
 education:
   - institution: EPITECH Paris
-    degree: RNCP Niveau 7
+    degree: Programme Grande École
     start_date: '2024'
     end_date: '2029'
-    description: Diplôme visé par le Ministère de lʼEnseignement supérieur et de la
-      Recherche. Méthodologie par projet, enseignement par les pairs, immersion intensive
-      en développement informatique.
-experience: []
+    description: Titre RNCP niveau 7 visé par l'État. Méthodologie par projet et enseignement
+      par les pairs.
+experience:
+  - company: EPITECH Paris
+    position: Astek (Assistant technique et pédagogique)
+    start_date: '02-2026'
+    end_date: ''
+    description: 'Deux semestres (fév.–juil. 2026, sept. 2026–mars 2027) : suivis et
+      soutenances pour toute la promotion.'
+  - company: Apogée Couverture
+    position: Stagiaire Développeur Full Stack
+    start_date: '08-2025'
+    end_date: '12-2025'
+    description: 'Site vitrine complet d''un couvreur, avec page de contact (PostgreSQL)
+      et panel admin : d''abord en Flask/nginx, puis réécrit en PHP pour l''hébergeur.'

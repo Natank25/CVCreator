@@ -1,11 +1,14 @@
 projects:
   - title: "Zappy"
-    description: "Simulation réseau multijoueur d'une planète où des équipes d'IA cherchent à atteindre le niveau 8, composée d'un serveur, de clients IA et d'une interface graphique. J'ai pris en charge l'architecture et le rendu de l'interface graphique."
+    description: "Simulation réseau où des équipes d'IA s'affrontent sur une planète : serveur, clients IA et interface 3D."
+    highlights:
+      - "Conçu l'architecture et le rendu de l'interface : scène 3D et HUD pour des dizaines de joueurs, éclairage en shaders GLSL, animations squelettiques."
     technologies:
       - C
       - C++
       - Python
-      - SFML
+      - Raylib
+      - GLSL
     tags:
       - jeu
       - réseau
@@ -13,10 +16,15 @@ projects:
       - architecture
       - "3d"
     project_type: academic
-    member_count: 6
+    member_count: 5
+    duration_weeks: 4
+    links:
+      github: https://github.com/Natank25/Zappy
 
   - title: "R-Type"
-    description: "Remake multijoueur de R-Type sur un moteur de jeu modulaire maison : serveur autoritaire en UDP, architecture ECS, scripts Lua et modules chargés dynamiquement. J'ai travaillé sur l'architecture globale, le moteur de jeu et le rendu."
+    description: "Remake multijoueur de R-Type sur un moteur de jeu modulaire maison : serveur autoritaire, architecture ECS, scripts Lua et modules dynamiques."
+    highlights:
+      - "Conçu l'architecture, le moteur (6 modules) et le rendu : 4 joueurs, 11 scripts Lua, 1 600 FPS en moyenne."
     technologies:
       - C++23
       - SFML 3
@@ -31,9 +39,14 @@ projects:
       - plugins
     project_type: academic
     member_count: 4
+    duration_weeks: 7
+    links:
+      github: https://github.com/Natank25/R-Type
 
   - title: "Raytracer"
-    description: "Raytracer 3D extensible qui rend des scènes configurables en images PPM ou dans une fenêtre interactive, avec réflexions, réfractions et rendu multithreadé. J'ai conçu l'infrastructure de plugins, les lumières ponctuelles et spot, et un plugin d'import de modèles OBJ."
+    description: "Raytracer 3D réaliste : réflexions, réfractions, éclairage Blinn-Phong, anti-aliasing, octree."
+    highlights:
+      - "Conçu l'architecture des 11 plugins, les lumières et l'import OBJ ; rendu multithreadé 10× plus rapide."
     technologies:
       - C++20
       - SFML
@@ -46,12 +59,19 @@ projects:
       - "3d"
     project_type: academic
     member_count: 4
+    duration_weeks: 4
+    links:
+      github: https://github.com/Natank25/Raytracer
 
   - title: "AREA"
-    description: "Plateforme d'automatisation type Zapier / IFTTT avec serveur d'application, client web et client mobile, qui relie des services tiers par des workflows automatiques. Je m'occupe du backend."
+    description: "Plateforme d'automatisation type Zapier / IFTTT avec serveur d'application, client web et client mobile, qui relie des services tiers par des workflows automatiques."
+    highlights:
+      - "Développe l'ensemble du backend et son architecture, avec 4 services tiers prévus."
     technologies:
-      - OpenID Connect
-      - OAuth 2.0
+      - Java Spring Boot
+      - Kotlin
+      - React
+      - PostgreSQL
     tags:
       - backend
       - web
@@ -59,3 +79,6 @@ projects:
       - authentification
     project_type: academic
     member_count: 4
+    duration_weeks: 8
+    links:
+      github: https://github.com/Natank25/Area
