@@ -6,8 +6,9 @@
     {#-
         ATS-friendly template: real text only (no tables, icons or images),
         standard French section headings, and every link written out as plain
-        text (except a project's GitHub link, carried by its title). The header (name / contact) and the skills grid are laid out side
-        by side, but their document order stays name → contact and one skill
+        text (except a project's GitHub link, carried by its title and a small
+        "GitHub" tag after it). The header (name / contact) and the skills grid
+        are laid out side by side, but their document order stays name → contact and one skill
         group after another, so parsers read them in a sensible order.
         Descriptions containing line breaks are rendered as bullet points.
     -#}
@@ -166,6 +167,17 @@
         .skill-group ul {
             margin-top: 0;
         }
+        /* Small cue that the project title links to its GitHub repository. */
+        h3 .gh {
+            font-size: 8pt;
+            font-weight: normal;
+            color: #777;
+            text-decoration: underline;
+        }
+        h3 .gh-sep {
+            font-weight: normal;
+            color: #999;
+        }
         .sep {
             color: #999;
             padding: 0 5pt;
@@ -229,7 +241,7 @@
                 {%- if project.member_count %}{% set _ = meta.append(project.member_count ~ (' membre' if project.member_count == 1 else ' membres')) %}{% endif -%}
                 {%- if project.duration_weeks %}{% set _ = meta.append(project.duration_weeks | weeks) %}{% elif project.start_date %}{% set d = project.start_date | duration(project.end_date) %}{% if d %}{% set _ = meta.append(d) %}{% endif %}{% endif %}
                 <div class="entry-head">
-                    <h3>{% if project.links.get('github') %}<a href="{{ href(project.links.github) }}">{{ project.title }}</a>{% else %}{{ project.title }}{% endif %}{% if meta %} <span class="meta">— {{ meta | join(', ') }}</span>{% endif %}</h3>
+                    <h3>{% if project.links.get('github') %}<a href="{{ href(project.links.github) }}">{{ project.title }}</a> <span class="gh-sep">·</span> <a class="gh" href="{{ href(project.links.github) }}">GitHub</a>{% else %}{{ project.title }}{% endif %}{% if meta %} <span class="meta">— {{ meta | join(', ') }}</span>{% endif %}</h3>
                     {#- Undated projects carry their technologies on the title line. -#}
                     {%- set tech_in_head = project.technologies and not (project.start_date or project.end_date) %}
                     {% if tech_in_head %}<div class="head-tech">{{ project.technologies | join(', ') }}</div>{% else %}{{ dates(project.start_date, project.end_date) }}{% endif %}
@@ -245,7 +257,7 @@
                 {% if project.technologies and not tech_in_head %}
                 <p class="line"><span class="label">Technologies :</span> {{ project.technologies | join(', ') }}</p>
                 {% endif %}
-                {#- The GitHub link is carried by the project title above. -#}
+                {#- The GitHub link is carried by the project title and its tag above. -#}
                 {%- set other_links = project.links | dictsort | rejectattr('0', 'equalto', 'github') | list %}
                 {% if other_links %}
                 <p class="line">

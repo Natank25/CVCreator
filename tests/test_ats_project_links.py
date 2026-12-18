@@ -21,6 +21,9 @@ class AtsProjectLinksTests(unittest.TestCase):
         rendered = self.templates.render("ats", self.personal, [project])
 
         self.assertIn('<h3><a href="https://github.com/example/engine">Engine</a>', rendered)
+        self.assertIn(
+            '<a class="gh" href="https://github.com/example/engine">GitHub</a>', rendered
+        )
         self.assertNotIn("Github :", rendered)
         self.assertIn('<a href="https://example.com/demo">example.com/demo</a>', rendered)
 
@@ -29,6 +32,7 @@ class AtsProjectLinksTests(unittest.TestCase):
             "ats", self.personal, [Project(title="Engine", description="Short")]
         )
         self.assertIn("<h3>Engine", rendered)
+        self.assertNotIn('class="gh"', rendered)
 
     def test_undated_project_shows_technologies_on_title_line(self) -> None:
         project = Project(title="Engine", description="Short", technologies=["C++", "Lua"])
