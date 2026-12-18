@@ -13,5 +13,6 @@ TEMPLATES_DIR = BASE_DIR / "templates"
 
 PROJECTS_FILE = str(DATA_DIR / "projects.yaml")
 PERSONAL_FILE = str(DATA_DIR / "personal.yaml")
+DEFAULT_CVS_FILE = str(BASE_DIR / "default_cvs.yaml")
 CONFIGS_DIR_PATH = str(CONFIGS_DIR)
 TEMPLATES_DIR_PATH = str(TEMPLATES_DIR)

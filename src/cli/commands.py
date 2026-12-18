@@ -16,6 +16,7 @@ from src.models.personal import Education, Experience, PersonalInfo
 from src.models.project import Project
 from src.paths import (
     CONFIGS_DIR_PATH,
+    DEFAULT_CVS_FILE,
     PERSONAL_FILE,
     PROJECTS_FILE,
     TEMPLATES_DIR_PATH,
@@ -783,6 +784,108 @@ def generate_cv(
         sys.exit(1)
 
     _export(html, fmt, output_file)
+
+
+def _load_default_cvs(manifest: str) -> List[dict]:
+    """Lire la liste des CV par défaut ; quitter si le fichier est absent ou invalide."""
+    try:
+        with open(manifest, encoding="utf-8") as f:
+            data = yaml.safe_load(f) or {}
+    except FileNotFoundError:
+        click.echo(f"✗ Fichier introuvable : {manifest}", err=True)
+        sys.exit(1)
+    except yaml.YAMLError as e:
+        click.echo(f"✗ {manifest} est invalide : {e}", err=True)
+        sys.exit(1)
+
+    entries = data.get("cvs") if isinstance(data, dict) else None
+    if not isinstance(entries, list) or not entries:
+        click.echo(f"✗ {manifest} doit contenir une liste « cvs » non vide.", err=True)
+        sys.exit(1)
+
+    cvs: List[dict] = []
+    for i, entry in enumerate(entries, 1):
+        if isinstance(entry, str):
+            entry = {"config": entry}
+        if not isinstance(entry, dict) or not str(entry.get("config") or "").strip():
+            click.echo(f"✗ Entrée n°{i} de {manifest} : « config » est obligatoire.", err=True)
+            sys.exit(1)
+        formats = entry.get("formats") or ["pdf"]
+        if isinstance(formats, str):
+            formats = [formats]
+        invalid = [str(f) for f in formats if str(f).lower() not in ("pdf", "markdown", "md")]
+        if invalid:
+            click.echo(
+                f"✗ Entrée n°{i} de {manifest} : format(s) inconnu(s) : {', '.join(invalid)} "
+                "(pdf, markdown ou md).",
+                err=True,
+            )
+            sys.exit(1)
+        formats = [_resolve_format(str(f), None) for f in formats]
+        config = str(entry["config"]).strip()
+        output = str(entry.get("output") or config).strip()
+        if os.path.basename(output) != output or output.startswith("."):
+            click.echo(f"✗ Entrée n°{i} de {manifest} : « output » doit être un nom de fichier.", err=True)
+            sys.exit(1)
+        cvs.append({"config": config, "output": output, "formats": list(dict.fromkeys(formats))})
+
+    outputs = [(cv["output"].casefold(), fmt) for cv in cvs for fmt in cv["formats"]]
+    if len(outputs) != len(set(outputs)):
+        click.echo(f"✗ {manifest} : plusieurs CV ont le même fichier de sortie.", err=True)
+        sys.exit(1)
+    return cvs
+
+
+@cli.command("generate-all")
+@click.option(
+    "-m",
+    "--manifest",
+    default=DEFAULT_CVS_FILE,
+    show_default="default_cvs.yaml",
+    metavar="FICHIER",
+    help="Fichier YAML listant les CV à générer.",
+)
+@click.option(
+    "-d",
+    "--output-dir",
+    default="output",
+    show_default=True,
+    metavar="DOSSIER",
+    help="Dossier où écrire les CV (créé si besoin, fichiers existants écrasés).",
+)
+def generate_all(manifest: str, output_dir: str) -> None:
+    """Générer sans interaction tous les CV listés dans default_cvs.yaml.
+
+    Chaque entrée référence une configuration enregistrée ; un CV manquant ou
+    vide fait échouer la commande (utilisée par la publication GitHub).
+    """
+    cvs = _load_default_cvs(manifest)
+    config_svc = ConfigService(CONFIGS_DIR_PATH)
+    configs = []
+    for entry in cvs:
+        cfg = config_svc.get_config(entry["config"])
+        if cfg is None:
+            click.echo(f"✗ Configuration introuvable : {entry['config']}", err=True)
+            names = [c.name for c in config_svc.list_configs()]
+            if names:
+                click.echo(f"  Configurations disponibles : {', '.join(names)}", err=True)
+            sys.exit(1)
+        configs.append(cfg)
+
+    os.makedirs(output_dir, exist_ok=True)
+    generated: List[str] = []
+    for entry, cfg in zip(cvs, configs, strict=True):
+        for fmt in entry["formats"]:
+            output_file = _with_extension(os.path.join(output_dir, entry["output"]), fmt)
+            if os.path.exists(output_file):
+                os.remove(output_file)
+            _generate_from_config(cfg, fmt, output_file, replace=True)
+            if not os.path.exists(output_file):
+                click.echo(f"\n✗ Aucun CV généré pour la configuration : {cfg.name}", err=True)
+                sys.exit(1)
+            generated.append(output_file)
+
+    click.echo(f"\n✓ {len(generated)} CV généré(s) dans {output_dir}")
 
 
 @cli.command("save-config")

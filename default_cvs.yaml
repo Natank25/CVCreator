@@ -1,0 +1,18 @@
+# Default CVs built by `main.py --cli generate-all` and published by the
+# "CI" GitHub workflow (as a build artifact and on the `cv-latest` release).
+#
+# Each entry references a saved configuration from configs/ by name:
+#   config:  configuration name (case-insensitive), required
+#   output:  file name without extension (default: the config name);
+#            avoid spaces, GitHub renames them in release assets
+#   formats: list of pdf and/or markdown (default: [pdf])
+#
+# Add one entry per CV variant, for example:
+#   - config: General
+#     output: CV_Pereira_Natan_General
+#   - config: Software Engineering
+#     output: CV_Pereira_Natan_Software_Engineering
+#     formats: [pdf, markdown]
+cvs:
+  - config: ATS
+    output: CV_Pereira_Natan
