@@ -1,0 +1,46 @@
+name: Graphique
+template: ats
+filter_tags: []
+selected_projects:
+- Zappy
+- R-Type
+- Raytracer
+- Wolf3D
+selected_skill_groups:
+- Langages
+- Outils et Frameworks
+selected_skills:
+- C - 25 projets
+- C++ - 10 projets
+- Python - 15 projets
+- C# - 5 projets
+- Unity / Unreal Engine / Godot
+- Raylib / SFML
+- OpenGL / GLSL / Blender
+- CMake / Make / Valgrind / gdb
+- Shell / SSH / Git
+selected_technologies:
+- C
+- C++
+- C++20
+- C++23
+- Python
+- Raylib
+- GLSL
+- OpenGL
+- CSFML
+- SFML
+- SFML 3
+- ECS
+- UDP
+- Lua
+- Multithreading
+project_descriptions:
+  R-Type: 'Remake multijoueur de R-Type sur un moteur maison : serveur autoritaire,
+    ECS et scripts Lua.'
+  Wolf3D: 'FPS en C : rendu 3D par raycasting, lampe torche en shader GLSL et modèles
+    OBJ rendus en OpenGL.'
+detailed_projects:
+- Zappy
+- R-Type
+- Raytracer

@@ -1,0 +1,41 @@
+name: Bas niveau - Embarqué
+template: ats
+filter_tags: []
+selected_projects:
+- LightningShooter
+- Cartridge
+- Corewar
+- The Plazza
+selected_skill_groups:
+- Langages
+- Outils et Frameworks
+selected_skills:
+- C - 25 projets
+- C++ - 10 projets
+- Rust - 5 projets
+- CMake / Make / Valgrind / gdb
+- Shell / SSH / Git
+- Environnement Windows / Linux
+selected_technologies:
+- C
+- C++
+- C++20
+- Arduino
+- PlatformIO
+- GBDK
+- Criterion
+- IPC
+- Multithreading
+- GitHub Actions
+project_descriptions:
+  LightningShooter: 'Déclencheur photo automatique : un Arduino Uno R3 détecte la
+    foudre par photorésistance.'
+  Cartridge: 'Cartouche Game Boy en C : casse-briques et niveau de Donkey Kong, avec
+    menu de sélection.'
+  Corewar: Machine virtuelle en C qui fait s'affronter des programmes compilés dans
+    une mémoire partagée.
+  The Plazza: 'Simulation de pizzeria en C++ : cuisines dans des processus séparés,
+    cuisiniers en threads.'
+detailed_projects:
+- LightningShooter
+- Cartridge

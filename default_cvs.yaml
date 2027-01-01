@@ -16,3 +16,7 @@
 cvs:
   - config: ATS
     output: CV_Pereira_Natan
+  - config: Graphique
+    output: CV_Pereira_Natan_Graphique
+  - config: Bas niveau - Embarqué
+    output: CV_Pereira_Natan_Embarque
