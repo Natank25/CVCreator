@@ -189,6 +189,54 @@ class ConfigSelectionsTest(unittest.TestCase):
         self.assertEqual(projects[0].technologies, ["Python", "Qt"])
         self.assertEqual(projects[0].description, "App")
 
+    def test_summary_override_round_trips_and_is_omitted_when_empty(self) -> None:
+        config = CVConfig(name="Graphics", summary="Graphics-focused summary")
+
+        self.assertEqual(config.to_dict()["summary"], "Graphics-focused summary")
+        self.assertEqual(CVConfig.from_dict(config.to_dict()), config)
+        self.assertNotIn("summary", CVConfig(name="Plain").to_dict())
+        self.assertEqual(CVConfig.from_dict({"name": "Legacy"}).summary, "")
+
+    def test_content_filters_replace_summary_only_when_override_is_set(self) -> None:
+        personal = PersonalInfo(name="Test Person", summary="General summary")
+
+        overridden, _ = FilterService().apply_content_filters(
+            personal, [], CVConfig(name="Graphics", summary="  Graphics summary \n")
+        )
+        kept, _ = FilterService().apply_content_filters(
+            personal, [], CVConfig(name="Plain", summary="   ")
+        )
+
+        self.assertEqual(overridden.summary, "Graphics summary")
+        self.assertEqual(kept.summary, "General summary")
+        self.assertEqual(personal.summary, "General summary")
+
+    def test_config_dialog_saves_summary_override(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            personal_path = os.path.join(directory, "personal.yaml")
+            templates_path = os.path.join(directory, "templates")
+            os.makedirs(templates_path)
+            with open(os.path.join(templates_path, "minimal.html"), "w") as template_file:
+                template_file.write("<html></html>")
+            write_yaml(personal_path, {"name": "Test Person", "summary": "General summary"})
+            with (
+                patch("src.ui.screens.configs.PERSONAL_FILE", personal_path),
+                patch("src.ui.screens.configs.PROJECTS_FILE", os.path.join(directory, "none.yaml")),
+                patch("src.ui.screens.configs.TEMPLATES_DIR_PATH", templates_path),
+            ):
+                dialog = ConfigEditDialog(CVConfig(name="Graphics", summary="Old override"))
+                self.addCleanup(dialog.close)
+                self.assertEqual(dialog._summary_input.toPlainText(), "Old override")
+                self.assertEqual(dialog._summary_input.placeholderText(), "General summary")
+
+                dialog._summary_input.setPlainText("  Graphics summary  ")
+                dialog._on_accept()
+                self.assertEqual(dialog.get_config().summary, "Graphics summary")
+
+                dialog._summary_input.setPlainText("General summary")
+                dialog._on_accept()
+                self.assertEqual(dialog.get_config().summary, "")
+
     @staticmethod
     def _check(widget: QListWidget, text: str) -> None:
         for index in range(widget.count()):

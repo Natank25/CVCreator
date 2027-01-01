@@ -36,7 +36,7 @@ Education and experience dates may be entered as `DD-MM-YYYY` (for example, `15-
 
 ## 4. Writing useful CV content
 
-- Use a concise summary focused on your role, strengths, and target work.
+- Use a concise summary focused on your role, strengths, and target work. To tailor it to one CV, write a replacement in the **Résumé** tab of that configuration (configuration editor); leave it empty to keep this summary.
 - Describe specific responsibilities and contributions rather than only listing duties.
 - List each language and interest as a separate value in `personal.yaml`; the profile form accepts comma-separated values.
 - Keep skills relevant and use consistent names; group related skills into named subsections and separate skills within each subsection with commas.

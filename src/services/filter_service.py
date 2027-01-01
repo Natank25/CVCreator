@@ -133,6 +133,9 @@ class FilterService:
                     filtered_skills[group] = matching_skills
             personal = replace(personal, skills=filtered_skills)
 
+        if config.summary.strip():
+            personal = replace(personal, summary=config.summary.strip())
+
         if config.selected_technologies:
             selected_technologies = {
                 technology.casefold() for technology in config.selected_technologies

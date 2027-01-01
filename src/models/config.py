@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional
 
-from src.models._parsing import require, to_date_str, to_str_list
+from src.models._parsing import require, to_date_str, to_str, to_str_list
 
 
 @dataclass
@@ -21,6 +21,8 @@ class CVConfig:
     project_descriptions: Dict[str, str] = field(default_factory=dict)
     # Projects that show their highlights; all others have them hidden.
     detailed_projects: List[str] = field(default_factory=list)
+    # Replaces the personal summary on this CV; empty keeps the personal one.
+    summary: str = ""
 
     def to_dict(self) -> Dict[str, object]:
         """Convert to dictionary for serialization."""
@@ -37,6 +39,8 @@ class CVConfig:
         }
         if self.date_range:
             result["date_range"] = self.date_range
+        if self.summary:
+            result["summary"] = self.summary
         return result
 
     @classmethod
@@ -55,6 +59,7 @@ class CVConfig:
                 data.get("project_descriptions")
             ),
             detailed_projects=to_str_list(data.get("detailed_projects")),
+            summary=to_str(data.get("summary")),
         )
 
 

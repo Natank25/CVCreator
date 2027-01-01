@@ -60,6 +60,7 @@ class ConfigEditDialog(QDialog):
             self._skills_by_group,
             self._projects,
             self._templates,
+            self._personal_summary,
         ) = self._load_selection_options()
         self._project_description_overrides = dict(config.project_descriptions)
         self._project_original_descriptions = {
@@ -74,9 +75,9 @@ class ConfigEditDialog(QDialog):
         self._fill_form()
 
     def _load_selection_options(self) -> tuple[
-        dict[str, List[str]], List[Project], List[str]
+        dict[str, List[str]], List[Project], List[str], str
     ]:
-        """Load available skills, projects, and templates for config selections.
+        """Load available skills, projects, templates and the personal summary.
 
         Unreadable source files are reported once and treated as empty, so a
         config can still be edited.
@@ -88,8 +89,10 @@ class ConfigEditDialog(QDialog):
                 group: sorted(set(skills))
                 for group, skills in (personal.skills if personal else {}).items()
             }
+            personal_summary = personal.summary if personal else ""
         except Exception as e:
             skills_by_group = {}
+            personal_summary = ""
             problems.append(f"Informations personnelles: {e}")
 
         try:
@@ -108,7 +111,7 @@ class ConfigEditDialog(QDialog):
             )
 
         templates = TemplateService(TEMPLATES_DIR_PATH).list_templates()
-        return skills_by_group, projects, templates
+        return skills_by_group, projects, templates, personal_summary
 
     @staticmethod
     def _build_checklist(options: List[str], selected: List[str]) -> QListWidget:
@@ -351,6 +354,31 @@ class ConfigEditDialog(QDialog):
         )
         self._description_input.setPlainText(description)
 
+    def _build_summary(self) -> QWidget:
+        """Build the editor for this config's summary override."""
+        widget = QWidget()
+        layout = QVBoxLayout(widget)
+        layout.setContentsMargins(8, 8, 8, 8)
+
+        layout.addWidget(
+            QLabel(
+                "Ce résumé remplace celui des informations personnelles sur ce CV.\n"
+                "Laissez vide pour garder le résumé des informations personnelles."
+            )
+        )
+        self._summary_input = QPlainTextEdit()
+        self._summary_input.setPlaceholderText(
+            self._personal_summary or "Résumé propre à cette configuration"
+        )
+        self._summary_input.setPlainText(self._config.summary)
+        layout.addWidget(self._summary_input, 1)
+        return widget
+
+    def _summary_override(self) -> str:
+        """Return the entered summary, or '' when it matches the personal one."""
+        summary = self._summary_input.toPlainText().strip()
+        return "" if summary == self._personal_summary.strip() else summary
+
     def _setup_ui(self) -> None:
         """Set up the dialog UI."""
         self.setWindowTitle(
@@ -408,12 +436,14 @@ class ConfigEditDialog(QDialog):
         self._skills_tree = self._build_skill_tree()
         self._technologies_tree = self._build_technology_tree()
         self._project_descriptions = self._build_project_descriptions()
+        self._summary_tab = self._build_summary()
         selections.addTab(self._projects_input, "Projets")
         selections.addTab(self._tags_input, "Étiquettes")
         selections.addTab(self._skills_tree, "Compétences")
         selections.addTab(self._technologies_tree, "Technologies projet")
         selections.addTab(self._project_descriptions, "Descriptions")
         selections.addTab(self._detailed_input, "Points clés")
+        selections.addTab(self._summary_tab, "Résumé")
         form_layout.addRow("Sélections:", selections)
 
         # Date range
@@ -498,6 +528,7 @@ class ConfigEditDialog(QDialog):
             date_range=date_range,
             project_descriptions=dict(self._project_description_overrides),
             detailed_projects=self._checked_values(self._detailed_input),
+            summary=self._summary_override(),
         )
         self.accept()
 
