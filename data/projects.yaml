@@ -82,3 +82,129 @@ projects:
     duration_weeks: 8
     links:
       github: https://github.com/Natank25/Area
+
+  - title: "Wolf3D"
+    description: "Jeu de tir à la première personne en C, avec rendu 3D par raycasting sur une surcouche CSFML maison."
+    highlights:
+      - "Développé le rendu par raycasting : murs texturés dessinés en un appel par mur, brouillard et lampe torche en shader GLSL."
+      - "Écrit un parser OBJ (sommets, UV, normales) pour le rendu OpenGL de l'arme, et un parser JSON pour la configuration et les sauvegardes."
+    technologies:
+      - C
+      - CSFML
+      - OpenGL
+      - GLSL
+    tags:
+      - jeu
+      - rendu
+      - "3d"
+      - bas niveau
+    project_type: academic
+    member_count: 3
+    duration_weeks: 6
+
+  - title: "Cartridge"
+    description: "Cartouche Game Boy en C réunissant deux jeux, un casse-briques et un niveau de Donkey Kong, avec un menu de sélection."
+    highlights:
+      - "Développé le menu de sélection, la lecture du joypad et le Donkey Kong : déplacements de Mario, collisions, échelles et chargement du niveau."
+    technologies:
+      - C
+      - GBDK
+    tags:
+      - jeu
+      - embarqué
+      - bas niveau
+    project_type: academic
+    member_count: 2
+    duration_weeks: 5
+
+  - title: "Corewar"
+    description: "Machine virtuelle en C qui charge des programmes compilés (champions) dans une mémoire partagée et les fait s'affronter cycle par cycle."
+    highlights:
+      - "Conçu les structures et l'initialisation de la VM, le décodage des arguments par l'octet de codage et la plupart des instructions, avec leurs tests unitaires."
+    technologies:
+      - C
+    tags:
+      - bas niveau
+      - système
+    project_type: academic
+    member_count: 2
+    duration_weeks: 4
+
+  - title: "The Plazza"
+    description: "Simulation d'une pizzeria en C++ : une réception répartit les commandes entre des cuisines, chacune dans son propre processus, dont les cuisiniers sont des threads."
+    highlights:
+      - "Développé la réception (validation des commandes, répartition de charge, création de cuisines à la demande) et la couche IPC : processus, tubes nommés et poller."
+    technologies:
+      - C++20
+      - IPC
+      - Multithreading
+    tags:
+      - concurrence
+      - système
+      - architecture
+    project_type: academic
+    member_count: 2
+    duration_weeks: 3
+    links:
+      github: https://github.com/Natank25/Epitech2-CCP-ThePlazza
+
+  - title: "MyTeams"
+    description: "Messagerie collaborative en C++ : un serveur et un client CLI communiquant en TCP, avec équipes, canaux, fils de discussion et messages privés."
+    highlights:
+      - "Développé l'essentiel du serveur : boucle poll multi-clients, commandes (création, listes, infos, abonnements), notifications d'événements et réponses JSON, ainsi que la documentation du protocole."
+    technologies:
+      - C++
+      - C
+      - TCP
+    tags:
+      - réseau
+      - backend
+      - architecture
+    project_type: academic
+    member_count: 2
+    duration_weeks: 4
+
+  - title: "42sh"
+    description: "Shell Unix en C : pipes, redirections, parenthèses, backticks, alias, globbing et historique."
+    highlights:
+      - "Développé l'édition de ligne en mode brut (termios) : déplacement du curseur, suppression, historique aux flèches, gestion de ^C et ^D."
+      - "Implémenté les parenthèses et les backticks dans le parser (AST), avec leurs tests unitaires."
+    technologies:
+      - C
+    tags:
+      - système
+      - bas niveau
+    project_type: academic
+    member_count: 4
+    duration_weeks: 5
+
+  - title: "GH InPlace"
+    description: "Plugin IntelliJ qui intègre GitHub aux IDE JetBrains : issues, pull requests et revue de code, GitHub Projects, Actions et notifications."
+    highlights:
+      - "Conçu et développé seul : environ 36 000 lignes de Kotlin sur les API GraphQL et REST de GitHub, 3 versions publiées."
+    technologies:
+      - Kotlin
+      - IntelliJ Platform SDK
+      - GitHub GraphQL API
+    tags:
+      - outil
+      - plugins
+    project_type: personal
+    member_count: 1
+    duration_weeks: 3
+    links:
+      github: https://github.com/Natank25/GithubInIntellij
+
+  - title: "SCP: Build Your Own"
+    description: "Extension pour le jeu vidéo Minecraft, inspirée de l'univers de fiction SCP : un ennemi contrôlé par une IA, des portes animées, des lecteurs de badges et des installations que le joueur construit lui-même."
+    highlights:
+      - "Développé seul : comportement de l'ennemi (repérage du joueur, poursuite, destruction d'obstacles), portes animées modélisées en 3D, reconnaissance des installations construites, succès et synchronisation client-serveur par le réseau."
+    technologies:
+      - Java
+    tags:
+      - jeu
+      - modding
+    project_type: personal
+    member_count: 1
+    links:
+      github: https://github.com/Natank25/SCP-Build-your-own
