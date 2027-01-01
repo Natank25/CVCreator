@@ -102,6 +102,24 @@ projects:
     member_count: 3
     duration_weeks: 6
 
+  - title: "LightningShooter"
+    description: "Déclencheur automatique pour photographier la foudre : un Arduino Uno R3 détecte les éclairs avec une photorésistance et déclenche l'appareil photo par sa prise jack."
+    highlights:
+      - "Rétro-ingénierie du protocole non documenté de la télécommande filaire (déclenchement et mise au point) et détection des éclairs par saut brusque de luminosité."
+      - "2 photos de foudre capturées lors d'un seul orage."
+    technologies:
+      - C++
+      - Arduino
+      - PlatformIO
+    tags:
+      - embarqué
+      - électronique
+    project_type: personal
+    member_count: 1
+    duration_weeks: 1
+    links:
+      github: https://github.com/Natank25/LightningShooter
+
   - title: "Cartridge"
     description: "Cartouche Game Boy en C réunissant deux jeux, un casse-briques et un niveau de Donkey Kong, avec un menu de sélection."
     highlights:
@@ -177,24 +195,6 @@ projects:
     project_type: academic
     member_count: 4
     duration_weeks: 5
-
-  - title: "LightningShooter"
-    description: "Déclencheur automatique pour photographier la foudre : un Arduino Uno R3 détecte les éclairs avec une photorésistance et déclenche l'appareil photo par sa prise jack."
-    highlights:
-      - "Rétro-ingénierie du protocole non documenté de la télécommande filaire (déclenchement et mise au point) et détection des éclairs par saut brusque de luminosité."
-      - "2 photos de foudre capturées lors d'un seul orage."
-    technologies:
-      - C++
-      - Arduino
-      - PlatformIO
-    tags:
-      - embarqué
-      - électronique
-    project_type: personal
-    member_count: 1
-    duration_weeks: 1
-    links:
-      github: https://github.com/Natank25/LightningShooter
 
   - title: "GH InPlace"
     description: "Plugin IntelliJ qui intègre GitHub aux IDE JetBrains : issues, pull requests et revue de code, GitHub Projects, Actions et notifications."
